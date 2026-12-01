@@ -266,7 +266,7 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
   if(!s.asked)openSetup();
   await listen('profile',openSetup);
   await listen('key',e=>press(e.payload));
-  await listen('click',()=>press('Mouse'));
+  await listen('click',()=>{if($setup.hidden)press('Mouse');});
   await listen('cursor',e=>{mouse=e.payload;hitTest(mouse);});
   await listen('sound',e=>{soundOn=!!e.payload;});
   await listen('popups',e=>{popupsOn=!!e.payload;});
@@ -291,6 +291,7 @@ function openSetup(){
   if(!$setup.hidden)return;
   saved={...me,pets:{...me.pets}};draft={...me};$nm.value=me.name;$pn.value=me.pets[cur.id]||'';$pn.placeholder=cur.name;paintSetup();
   $setup.hidden=false;$bubble.classList.remove('show');
+  invoke('pause_keys',{pause:true}); // global key hook off while typing here, or UniKey/EVKey accents fail
   ignoring=false;win.setIgnoreCursorEvents(false).catch(()=>{});
   win.setFocus().catch(()=>{});setTimeout(()=>$nm.focus(),60);
 }
@@ -301,7 +302,7 @@ $setup.addEventListener('click',e=>{
 });
 async function closeSetup(keep){
   me=keep?{...draft,name:$nm.value.trim().slice(0,20),pets:{...me.pets,[cur.id]:$pn.value.trim().slice(0,12)}}:saved;
-  $setup.hidden=true;mount();
+  $setup.hidden=true;mount();invoke('pause_keys',{pause:false});
   await invoke('save_profile',{name:me.name,call:me.call,kb:me.kb,collar:me.collar,animal:cur.id,pet:me.pets[cur.id]||''});
   if(keep)say('greet',me.name?`${pn()} nhớ rồi nha, ${who()}! 💖`:`${pn()} lưu rồi nha!`,{force:true,ms:3500});
 }

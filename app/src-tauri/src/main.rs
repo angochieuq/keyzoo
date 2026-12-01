@@ -138,6 +138,14 @@ fn save_profile(name: String, call: String, kb: String, collar: String, animal: 
     state.save();
 }
 
+/// the settings card is open (true) or closed (false): see key_hook::pause
+#[tauri::command]
+fn pause_keys(pause: bool) {
+    #[cfg(windows)]
+    key_hook::pause(pause);
+    let _ = pause;
+}
+
 #[tauri::command]
 fn show_menu(window: WebviewWindow, state: State<AppState>) {
     // clone and release the lock first: the popup runs a modal loop that dispatches menu events
@@ -289,6 +297,7 @@ fn on_menu(app: &AppHandle, id: &str) {
 
 /// Windows virtual-key code → DOM `KeyboardEvent.code` (what the page's keyboard map uses).
 /// Keys with no sensible name (media keys, IME packets…) return None and are not shown.
+#[cfg(windows)]
 fn vk_code(vk: u32) -> Option<String> {
     let s = match vk {
         0x41..=0x5A => return Some(format!("Key{}", vk as u8 as char)),
@@ -341,23 +350,118 @@ fn vk_code(vk: u32) -> Option<String> {
     Some(s.to_string())
 }
 
+/// macOS / Linux key name (device_query `Keycode` as printed by Debug) → DOM `KeyboardEvent.code`.
+/// Matching on the printed name keeps this independent of the crate's enum layout; unknown keys → None.
+#[cfg_attr(windows, allow(dead_code))]
+fn dq_code(name: &str) -> Option<String> {
+    let b = name.as_bytes();
+    if b.len() == 1 && b[0].is_ascii_uppercase() {
+        return Some(format!("Key{name}"));
+    }
+    if b.len() == 4 && name.starts_with("Key") && b[3].is_ascii_digit() {
+        return Some(format!("Digit{}", &name[3..]));
+    }
+    if (name.starts_with("Numpad") && b.len() == 7 && b[6].is_ascii_digit()) || (name.starts_with('F') && name[1..].parse::<u8>().is_ok()) {
+        return Some(name.to_string());
+    }
+    let s = match name {
+        "Escape" | "Space" | "Enter" | "Backspace" | "Tab" | "CapsLock" | "Home" | "End" | "PageUp" | "PageDown" | "Insert"
+        | "Delete" | "Minus" | "Equal" | "Semicolon" | "Comma" | "Slash" | "NumpadSubtract" | "NumpadAdd" | "NumpadDivide"
+        | "NumpadMultiply" | "NumpadEnter" | "NumpadDecimal" => name,
+        "LShift" => "ShiftLeft",
+        "RShift" => "ShiftRight",
+        "LControl" => "ControlLeft",
+        "RControl" => "ControlRight",
+        "LAlt" | "LOption" => "AltLeft",
+        "RAlt" | "ROption" => "AltRight",
+        "Meta" | "LMeta" | "Command" | "LCommand" => "MetaLeft",
+        "RMeta" | "RCommand" => "MetaRight",
+        "Up" => "ArrowUp",
+        "Down" => "ArrowDown",
+        "Left" => "ArrowLeft",
+        "Right" => "ArrowRight",
+        "Grave" => "Backquote",
+        "LeftBracket" => "BracketLeft",
+        "RightBracket" => "BracketRight",
+        "BackSlash" => "Backslash",
+        "Apostrophe" => "Quote",
+        "Dot" => "Period",
+        _ => return None,
+    };
+    Some(s.to_string())
+}
+
+/// macOS / Linux: poll the keyboard and mouse state (device_query) and report newly pressed keys / buttons.
+/// macOS asks for "Input Monitoring" permission; Linux needs an X11 (or XWayland) session.
+#[cfg(not(windows))]
+mod key_poll {
+    use device_query::{DeviceQuery, DeviceState};
+    use std::time::Duration;
+    use tauri::{AppHandle, Emitter};
+
+    pub fn start(app: AppHandle) {
+        std::thread::spawn(move || {
+            // no permission / no X display yet: keep trying, the user may grant it while the app runs
+            let dev = loop {
+                if let Some(d) = DeviceState::checked_new() {
+                    break d;
+                }
+                std::thread::sleep(Duration::from_secs(3));
+            };
+            let (mut keys, mut held) = (Vec::new(), false);
+            loop {
+                std::thread::sleep(Duration::from_millis(12));
+                let now = dev.get_keys();
+                for k in now.iter().filter(|k| !keys.contains(*k)) {
+                    if let Some(c) = super::dq_code(&format!("{k:?}")) {
+                        let _ = app.emit("key", c);
+                    }
+                }
+                keys = now;
+                // button_pressed[1] = left, [2] = right
+                let down = dev.get_mouse().button_pressed.iter().skip(1).take(2).any(|b| *b);
+                if down && !held {
+                    let _ = app.emit("click", ());
+                }
+                held = down;
+            }
+        });
+    }
+}
+
 /// Low-level keyboard + mouse hooks. Mouse: only button presses are forwarded ("click").
 /// Keyboard: only real key presses count: keys injected by software
 /// (UniKey/EVKey rewriting Vietnamese text with Backspace + Unicode packets, macros,
 /// on-screen keyboards) are skipped, and holding a key down counts once.
 #[cfg(windows)]
 mod key_hook {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    use std::sync::{mpsc, OnceLock};
     use tauri::{AppHandle, Emitter};
     use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, GetMessageW, SetWindowsHookExW, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLMHF_INJECTED, MSG,
-        MSLLHOOKSTRUCT, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
-        WM_SYSKEYUP,
+        CallNextHookEx, GetMessageW, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, KBDLLHOOKSTRUCT,
+        LLKHF_INJECTED, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_APP, WM_KEYDOWN, WM_KEYUP,
+        WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_SYSKEYUP,
     };
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 
-    static APP: OnceLock<AppHandle> = OnceLock::new();
+    /// While our own window takes text (the settings card), the keyboard hook must be removed: with it installed in
+    /// the focused process, UniKey/EVKey stop adding Vietnamese accents there (found by testing, see main.js openSetup).
+    const PAUSE: u32 = WM_APP + 1;
+    const RESUME: u32 = WM_APP + 2;
+    static THREAD: AtomicU32 = AtomicU32::new(0);
+    pub fn pause(on: bool) {
+        let t = THREAD.load(Ordering::Relaxed);
+        if t != 0 {
+            unsafe { PostThreadMessageW(t, if on { PAUSE } else { RESUME }, 0, 0) };
+        }
+    }
+
+    /// Hook callbacks only queue the event and return: Windows runs every low-level hook (UniKey's too) in a
+    /// chain while the key waits, and emitting to the page from inside the callback broke Vietnamese typing
+    /// in our own window. Some(code) = key, None = mouse click.
+    static QUEUE: OnceLock<mpsc::Sender<Option<String>>> = OnceLock::new();
     static DOWN: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
 
     unsafe extern "system" fn on_key(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -368,8 +472,8 @@ mod key_hook {
             if k.flags & LLKHF_INJECTED == 0 {
                 if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
                     if !DOWN[vk].swap(true, Ordering::Relaxed) {
-                        if let (Some(app), Some(c)) = (APP.get(), super::vk_code(k.vkCode)) {
-                            let _ = app.emit("key", c);
+                        if let (Some(q), Some(c)) = (QUEUE.get(), super::vk_code(k.vkCode)) {
+                            let _ = q.send(Some(c));
                         }
                     }
                 } else if msg == WM_KEYUP || msg == WM_SYSKEYUP {
@@ -385,8 +489,8 @@ mod key_hook {
         if code >= 0 && (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {
             let m = &*(l as *const MSLLHOOKSTRUCT);
             if m.flags & LLMHF_INJECTED == 0 {
-                if let Some(app) = APP.get() {
-                    let _ = app.emit("click", ());
+                if let Some(q) = QUEUE.get() {
+                    let _ = q.send(None);
                 }
             }
         }
@@ -394,15 +498,32 @@ mod key_hook {
     }
 
     pub fn start(app: AppHandle) {
-        let _ = APP.set(app);
+        let (tx, rx) = mpsc::channel::<Option<String>>();
+        let _ = QUEUE.set(tx);
+        std::thread::spawn(move || {
+            for ev in rx {
+                let _ = match ev {
+                    Some(code) => app.emit("key", code),
+                    None => app.emit("click", ()),
+                };
+            }
+        });
         // the hook lives on its own thread, which must pump messages for Windows to call it
         std::thread::spawn(|| unsafe {
-            if SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), std::ptr::null_mut(), 0).is_null() {
-                return;
-            }
+            THREAD.store(GetCurrentThreadId(), Ordering::Relaxed);
+            let kb_hook = || SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), std::ptr::null_mut(), 0);
+            let mut kb = kb_hook();
             SetWindowsHookExW(WH_MOUSE_LL, Some(on_mouse), std::ptr::null_mut(), 0);
             let mut msg: MSG = std::mem::zeroed();
-            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {}
+            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+                if msg.message == PAUSE && !kb.is_null() {
+                    UnhookWindowsHookEx(kb);
+                    kb = std::ptr::null_mut();
+                } else if msg.message == RESUME && kb.is_null() {
+                    DOWN.iter().for_each(|d| d.store(false, Ordering::Relaxed)); // key-ups were missed while paused
+                    kb = kb_hook();
+                }
+            }
         });
     }
 }
@@ -429,7 +550,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![get_settings, show_menu, save_profile])
+        .invoke_handler(tauri::generate_handler![get_settings, show_menu, save_profile, pause_keys])
         .on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()))
         .on_window_event(|win, ev| {
             // save on every move so the spot survives shutdowns and crashes
@@ -473,6 +594,11 @@ fn main() {
 
             #[cfg(windows)]
             key_hook::start(app.handle().clone());
+            #[cfg(not(windows))]
+            key_poll::start(app.handle().clone());
+            // macOS: no Dock icon, like the Windows build has no taskbar button
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
             // cursor position relative to the window (CSS px), so the eyes can follow the mouse
             // and the page can let clicks through its transparent parts
@@ -498,4 +624,18 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("error while running KeyZoo");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn dq_names_map_to_dom_codes() {
+        for (n, c) in [("A", "KeyA"), ("Key7", "Digit7"), ("F12", "F12"), ("Numpad3", "Numpad3"), ("LShift", "ShiftLeft"),
+            ("Up", "ArrowUp"), ("Dot", "Period"), ("Apostrophe", "Quote"), ("LOption", "AltLeft"), ("Command", "MetaLeft"), ("Enter", "Enter")] {
+            assert_eq!(super::dq_code(n).as_deref(), Some(c), "{n}");
+        }
+        for n in ["", "Fn", "Key", "VolumeUp", "AB", "F99x"] {
+            assert_eq!(super::dq_code(n), None, "{n}");
+        }
+    }
 }

@@ -1,10 +1,10 @@
 {
   "name": "keyzoo",
   "private": true,
-  "version": "1.5.2",
+  "version": "1.6.0",
   "scripts": {
     "dev": "tauri dev",
-    "build": "tauri build"
+    "build": "tauri build --bundles nsis"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

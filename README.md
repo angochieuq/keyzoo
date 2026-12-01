@@ -2,7 +2,7 @@
   <img src="docs/icon.png" alt="KeyZoo" width="120" />
   <h1>KeyZoo</h1>
   <p><strong>Sở thú bàn phím: 12 con giáp Việt Nam, gấu trúc và capybara ngồi trên màn hình, gõ phím cùng bạn, gọi tên bạn và troll bạn mỗi ngày.</strong></p>
-  <p>Windows 10/11 · 1 file .exe · Miễn phí · Mã nguồn mở (MIT)</p>
+  <p>Windows · macOS · Linux · Miễn phí · Mã nguồn mở (MIT)</p>
 </div>
 
 ![Cả đàn KeyZoo](docs/preview.png)
@@ -11,12 +11,19 @@
 
 Vào mục [**Releases**](../../releases/latest):
 
-| File | Dùng khi |
-| --- | --- |
-| `KeyZoo-v*.exe` | Chạy luôn, không cần cài. Chép vào Desktop hoặc Documents rồi bấm đúp. |
-| `KeyZoo-CaiDat-v*.exe` | Cài đặt bình thường (có shortcut, gỡ cài đặt được, tự tải WebView2 nếu máy thiếu). |
+| Máy | File | Ghi chú |
+| --- | --- | --- |
+| Windows 10/11 | `KeyZoo-v*.exe` | Chạy luôn, không cần cài. Chép vào Desktop hoặc Documents rồi bấm đúp. |
+| Windows 10/11 | `KeyZoo-CaiDat-v*.exe` | Cài đặt bình thường (có shortcut, gỡ cài đặt được, tự tải WebView2 nếu máy thiếu). |
+| macOS 10.15+ (Intel và Apple Silicon) | `KeyZoo_*_universal.dmg` | Mở file, kéo KeyZoo vào Applications. |
+| Linux (Ubuntu, Debian…) | `KeyZoo_*_amd64.deb` | `sudo apt install ./KeyZoo_*_amd64.deb` |
+| Linux (bản khác) | `KeyZoo_*_amd64.AppImage` | `chmod +x` rồi chạy. |
 
-> Lần đầu chạy, Windows SmartScreen có thể cảnh báo vì file chưa có chữ ký số. Bấm **More info → Run anyway**.
+> **Windows:** lần đầu chạy, SmartScreen có thể cảnh báo vì file chưa có chữ ký số. Bấm **More info → Run anyway**.
+>
+> **macOS:** app chưa được Apple ký nên lần đầu mở sẽ bị chặn. Chuột phải vào KeyZoo → **Open** → **Open**. Nếu báo "bị hỏng", chạy `xattr -cr /Applications/KeyZoo.app` trong Terminal. Sau đó bật KeyZoo trong **System Settings → Privacy & Security → Input Monitoring** (và **Accessibility** nếu được hỏi), nếu không thú cưng sẽ không thấy phím bạn gõ.
+>
+> **Linux:** cần phiên đăng nhập X11, hoặc app chạy qua XWayland. Trên Wayland thuần, thú cưng có thể không thấy phím gõ ở các app khác. Nền trong suốt cần trình quản lý cửa sổ có compositor (GNOME, KDE đều có sẵn).
 >
 > Đang dùng bản cũ "12 Con Giáp"? Thoát bản cũ rồi chạy KeyZoo. KeyZoo giữ nguyên con vật, kích thước, vị trí đã chọn và tự tắt mục khởi động cùng Windows của bản cũ.
 
@@ -60,13 +67,15 @@ Vào mục [**Releases**](../../releases/latest):
 
 ## Quyền riêng tư
 
-App nghe phím bấm và cú bấm chuột toàn máy để con vật gõ theo, nhưng **chỉ dùng vị trí phím** (ví dụ "phím A") và việc "có bấm chuột". App không lưu, không gửi đi đâu và không có kết nối mạng. Phím giả do phần mềm gửi (UniKey/EVKey bỏ dấu, macro) được bỏ qua. Tên bạn đặt chỉ nằm trong file cài đặt trên máy (`%APPDATA%\vn.congiap.desktoppet\settings.json`).
+App nghe phím bấm và cú bấm chuột toàn máy để con vật gõ theo, nhưng **chỉ dùng vị trí phím** (ví dụ "phím A") và việc "có bấm chuột". App không lưu, không gửi đi đâu và không có kết nối mạng. Phím giả do phần mềm gửi (UniKey/EVKey bỏ dấu, macro) được bỏ qua. Tên bạn đặt chỉ nằm trong file cài đặt trên máy (Windows: `%APPDATA%\vn.congiap.desktoppet\settings.json`, macOS: `~/Library/Application Support/vn.congiap.desktoppet/`, Linux: `~/.config/vn.congiap.desktoppet/`).
 
 > ⚠️ Tính năng **"Hiện chữ khi gõ"** cho chữ của phím bay lên màn hình, nên người đứng sau có thể nhìn thấy khi bạn gõ mật khẩu. Tắt nó trong menu chuột phải nếu cần.
 
 ## Tự build
 
-Cần [Node.js](https://nodejs.org), [Rust](https://rustup.rs) và Visual Studio Build Tools (C++).
+Cần [Node.js](https://nodejs.org), [Rust](https://rustup.rs) và công cụ build của từng hệ: Visual Studio Build Tools (C++) trên Windows, Xcode Command Line Tools trên macOS, các gói `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libx11-dev` trên Linux.
+
+Bản cho cả 3 hệ được GitHub Actions build tự động khi đẩy tag `v*` (xem `.github/workflows/release.yml`). Trên macOS/Linux tự build bằng `npx tauri build --bundles dmg` hoặc `--bundles deb,appimage` trong thư mục `app`.
 
 ```bash
 cd app
