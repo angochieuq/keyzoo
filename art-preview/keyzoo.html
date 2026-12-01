@@ -3,7 +3,7 @@
 <style>
 body{margin:0;background:#cdeefc;font:600 14px "Segoe UI",system-ui,sans-serif;color:#2b2230;padding:16px}
 h2{margin:8px 0}
-.row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:18px}
 .c{background:#fff8;border-radius:14px;padding:6px;text-align:center}
 .c svg{width:100%;height:auto;display:block}
 </style></head><body>
@@ -11,8 +11,8 @@ h2{margin:8px 0}
 <script src="../app/ui/zodiac.js"></script>
 <script>
 /* Preview of every pet from the app's own art (app/ui/zodiac.js). ?names=1 shows sample name tags. */
-const tags=new URLSearchParams(location.search).has('names')?['Mít','Trâu Cày','Hổ Báo','Mochi','Rồng Con','Bé Xanh','Phi Phi','Bông','Khỉ Lắc','Ò Ó O','Vàng','Ụt Ịt','Bông Gòn','Chill']:[];
-document.getElementById('out').innerHTML=`<div class="row">`+A.map((a,i)=>`<div class="c">${art({...a,...(tags[i]&&{tag:tags[i]})},'happy')}${a.chi} · ${a.name}</div>`).join('')+'</div>';
+const tags=new URLSearchParams(location.search).has('names')?['Mít','Trâu Cày','Hổ Báo','Mochi','Rồng Con','Bé Xanh','Phi Phi','Bông','Khỉ Lắc','Ò Ó O','Vàng','Ụt Ịt','Bông Gòn','Chill','Bông','Ranh','Lạch Bạch','Ộp','Phát Tài']:[];
+document.getElementById('out').innerHTML=`<div class="row">`+A.map((a,i)=>`<div class="c">${art({...a,...(tags[i]&&{tag:tags[i]})},'happy')}${a.name.includes(a.chi)||a.chi===a.name?a.name:a.chi+" · "+a.name}</div>`).join('')+'</div>';
 fitTags(document.body);
 </script>
 </body></html>

@@ -52,14 +52,15 @@ function clickFor(code){
 /* ---- speech bubble ---- */
 const GAP=20000,cd={};let lastSay=0;
 /* cat = category (own cooldown below); force = reply to a direct action (pet, drag, wake) */
-const CD={much:180000,long:1500000,bs:45000,enter:120000,rand:420000,sleep:0,wake:0,pet:1200,drag:4000,greet:0,time:0,
+const CD={remind:0,much:180000,long:1500000,bs:45000,enter:120000,rand:420000,sleep:0,wake:0,pet:1200,drag:4000,greet:0,time:0,
   copy:90000,paste:90000,undo:60000,save:120000,alttab:120000,shot:60000,caps:120000,idle:0,morning:0,fast:240000};
 /* ---- who the pet is talking to (menu "Tên & màu sắc…"): name, how to call them, colours ---- */
-let me={name:'',call:'bạn',kb:'',collar:'',pets:{}};
+let me={name:'',call:'bạn',self:'',kb:'',collar:'',pets:{}};
 const pn=()=>me.pets[cur.id]||cur.name; // the pet's own name, else the animal's
 const cap=s=>s[0].toUpperCase()+s.slice(1);
-const personal=()=>!!me.name||me.call!=='bạn';
-const self=()=>me.call==='anh'||me.call==='chị'?'em':'tui';
+const personal=()=>!!me.name||me.call!=='bạn'||!!me.self;
+/* the pet's word for itself: chosen, else "tui" with bạn/em and "em" with everything else (anh, chị, sếp, 3by, ox…) */
+const self=()=>me.self||(me.call==='bạn'||me.call==='em'?'tui':'em');
 const who=()=>me.call+(me.name?' '+me.name:'');
 const fill=l=>l.replaceAll('{ai}',who()).replaceAll('{Ai}',cap(who())).replaceAll('{tui}',self()).replaceAll('{Tui}',cap(self()));
 /* pick a line of a category, mixing in the personal ones once the user set a name or a way to be called */
@@ -72,12 +73,12 @@ function voice(t){
      .replace(/(?<!\p{L})([Bb])ạn(?!\p{L})(?! thân)/gu,(m,B)=>{const w=first&&me.name?who():me.call;first=false;return B==='B'?cap(w):w;});
   return first&&me.name&&Math.random()<.35?`${cap(who())} ơi! ${t}`:t;
 }
-function say(cat,text,{force=false,ms=3800}={}){
+function say(cat,text,{force=false,ms=3800,raw=false}={}){
   const now=Date.now();
   if(now-(cd[cat]||0)<(CD[cat]??GAP))return false;
   if(!force&&now-lastSay<GAP)return false;
   cd[cat]=lastSay=now;
-  $bubble.textContent=voice(text);placeBubble();$bubble.classList.add('show');
+  $bubble.textContent=raw?text:voice(text);placeBubble();$bubble.classList.add('show');
   clearTimeout(say.t);say.t=setTimeout(()=>$bubble.classList.remove('show'),ms);
   return true;
 }
@@ -154,7 +155,7 @@ function follow(){
 let ignoring=false;
 function hitTest([rx,ry]){
   const el=document.elementFromPoint(rx,ry);
-  const over=!!(el&&el.closest&&(el.closest('#setup')||el.closest('#pet svg')&&el.tagName.toLowerCase()!=='svg'));
+  const over=!!(el&&el.closest&&(el.closest('.card')||el.closest('#pet svg')&&el.tagName.toLowerCase()!=='svg'));
   if(over===ignoring){ignoring=!over;win.setIgnoreCursorEvents(ignoring).catch(()=>{});}
 }
 
@@ -257,7 +258,8 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
 (async()=>{
   const s=await invoke('get_settings');
   soundOn=s.sound!==false;popupsOn=s.popups!==false;
-  me={name:s.name||'',call:s.call||'bạn',kb:s.kb||'',collar:s.collar||'',pets:s.pets||{}};
+  me={name:s.name||'',call:s.call||'bạn',self:s.selfcall||'',kb:s.kb||'',collar:s.collar||'',pets:s.pets||{}};
+  layoutKeys(s.kb_layout,s.flip);setReminders(s.remind);
   cur=A.find(a=>a.id===s.animal)||A[3];
   mount();requestAnimationFrame(loop);
   loadSounds();
@@ -265,6 +267,9 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
                      :`${SOUND[cur.id]} Tui là ${pn()} nè, gõ phụ bạn nha!`,{force:true,ms:4500});
   if(!s.asked)openSetup();
   await listen('profile',openSetup);
+  await listen('remind',openRemind);
+  await listen('flip',e=>{layoutKeys(KIND,e.payload);mount();});
+  await listen('layout',e=>{layoutKeys(e.payload,FLIP);mount();});
   await listen('key',e=>press(e.payload));
   await listen('click',()=>{if($setup.hidden)press('Mouse');});
   await listen('cursor',e=>{mouse=e.payload;hitTest(mouse);});
@@ -277,19 +282,21 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
 })();
 
 /* ---- settings card: name, how to be called, keyboard + collar colour (previewed live) ---- */
-const CALLS=['anh','chị','em','bạn'];
+const CALLS=['anh','chị','em','bạn','sếp','3by','ox','bx'],SELF=['','em','tui','tớ','bé'];
 const KB=['','#f2a356','#e8463a','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#5e5868'];
 const COLLAR=['','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#3a3550','#ffffff'];
-const $setup=document.getElementById('setup'),$nm=document.getElementById('nm'),$pn=document.getElementById('pn');
+const $setup=document.getElementById('setup'),$nm=document.getElementById('nm'),$pn=document.getElementById('pn'),$callx=document.getElementById('callx');
 let draft=null,saved=null;
+/* label: text for each chip, or none for a colour swatch */
 function chips(id,list,key,label){
   document.getElementById(id).innerHTML=list.map(v=>`<button type="button" data-k="${key}" data-v="${v}" aria-pressed="${draft[key]===v}"`+
-    (label?`>${cap(v)}</button>`:` title="${v||'Theo con vật'}" style="--c:${v||'transparent'}" class="${v?'':'auto'}"></button>`)).join('');
+    (label?`>${label(v)}</button>`:` title="${v||'Theo con vật'}" style="--c:${v||'transparent'}" class="${v?'':'auto'}"></button>`)).join('');
 }
-function paintSetup(){chips('call',CALLS,'call',true);chips('kb',KB,'kb');chips('collar',COLLAR,'collar');}
+function paintSetup(){chips('call',CALLS,'call',cap);chips('selfc',SELF,'self',v=>v?cap(v):'Tự động');chips('kb',KB,'kb');chips('collar',COLLAR,'collar');}
 function openSetup(){
   if(!$setup.hidden)return;
-  saved={...me,pets:{...me.pets}};draft={...me};$nm.value=me.name;$pn.value=me.pets[cur.id]||'';$pn.placeholder=cur.name;paintSetup();
+  saved={...me,pets:{...me.pets}};draft={...me};$nm.value=me.name;$pn.value=me.pets[cur.id]||'';$pn.placeholder=cur.name;
+  $callx.value=CALLS.includes(me.call)?'':me.call;paintSetup();
   $setup.hidden=false;$bubble.classList.remove('show');
   invoke('pause_keys',{pause:true}); // global key hook off while typing here, or UniKey/EVKey accents fail
   ignoring=false;win.setIgnoreCursorEvents(false).catch(()=>{});
@@ -297,17 +304,74 @@ function openSetup(){
 }
 $setup.addEventListener('click',e=>{
   const b=e.target.closest('[data-k]');if(!b)return;
-  draft[b.dataset.k]=b.dataset.v;paintSetup();
+  draft[b.dataset.k]=b.dataset.v;if(b.dataset.k==='call')$callx.value='';paintSetup();
   if(b.dataset.k!=='call'){me.kb=draft.kb;me.collar=draft.collar;mount();}
 });
 async function closeSetup(keep){
   me=keep?{...draft,name:$nm.value.trim().slice(0,20),pets:{...me.pets,[cur.id]:$pn.value.trim().slice(0,12)}}:saved;
   $setup.hidden=true;mount();invoke('pause_keys',{pause:false});
-  await invoke('save_profile',{name:me.name,call:me.call,kb:me.kb,collar:me.collar,animal:cur.id,pet:me.pets[cur.id]||''});
+  await invoke('save_profile',{name:me.name,call:me.call,selfcall:me.self,kb:me.kb,collar:me.collar,animal:cur.id,pet:me.pets[cur.id]||''});
   if(keep)say('greet',me.name?`${pn()} nhớ rồi nha, ${who()}! 💖`:`${pn()} lưu rồi nha!`,{force:true,ms:3500});
 }
+/* typing your own way to be called overrides the chips (empty again = back to "bạn") */
+$callx.addEventListener('input',()=>{draft.call=$callx.value.trim().slice(0,16)||'bạn';paintSetup();});
 /* live preview of the name tag while typing */
 $pn.addEventListener('input',()=>{me.pets={...me.pets,[cur.id]:$pn.value.trim().slice(0,12)};mount();});
 $setup.addEventListener('submit',e=>{e.preventDefault();closeSetup(true);});
 document.getElementById('skip').addEventListener('click',()=>closeSetup(false));
+
+/* ---- reminders (menu "Nhắc nhở…"): every N minutes, only while the user is at the computer ---- */
+const EVERY=[0,20,30,45,60,90,120],RKEYS=['water','stand','eyes','custom'];
+const $remind=document.getElementById('remind'),$rtext=document.getElementById('rtext');
+const $wend=document.getElementById('wend');
+let rem={water:60,stand:0,eyes:0,custom:0,text:'',work_end:'17:30'},due={},rdraft=null,offDone={};
+function setReminders(r){
+  rem={...rem,...(r||{})};const now=Date.now();
+  for(const k of RKEYS)due[k]=rem[k]?now+rem[k]*60000:0;
+}
+function remindNow(k){
+  const t=k==='custom'?(rem.text||'Tới giờ rồi nè!'):fill(pick(REMIND[k]));
+  flash('surprised',900);setTimeout(()=>flash('happy',2500),900);
+  say('remind',`⏰ ${t}`,{force:true,ms:9000,raw:k==='custom'});
+}
+/* away for 5+ minutes: hold the reminder and give it within ~15 s of coming back */
+setInterval(()=>{
+  const now=Date.now();
+  if(!$setup.hidden||!$remind.hidden||now-lastKey>300000)return;
+  /* end of the working day: once 5 minutes before, once on time (each once a day, within half an hour) */
+  if(rem.work_end){
+    const d=new Date(),[h,m]=rem.work_end.split(':').map(Number),end=new Date(d).setHours(h,m,0,0),day=d.toDateString();
+    for(const [key,at,list] of [['soon',end-300000,REMIND.soon],['off',end,REMIND.off]])
+      if(offDone[key]!==day&&now>=at&&now<at+1800000){offDone[key]=day;
+        if(key==='off'&&now<end+300000||key==='soon'&&now<end){flash('happy',3000);say('remind',fill(pick(list)),{force:true,ms:9000});return;}}
+  }
+  const k=RKEYS.find(k=>due[k]&&now>=due[k]);
+  if(k){due[k]=now+rem[k]*60000;remindNow(k);}
+},15000);
+function paintRemind(){
+  for(const el of $remind.querySelectorAll('select[data-r]')){const k=el.dataset.r,opts=EVERY.includes(rdraft[k])?EVERY:[...EVERY,rdraft[k]].sort((a,b)=>a-b);
+    el.innerHTML=opts.map(m=>`<option value="${m}"${rdraft[k]===m?' selected':''}>${m?'mỗi '+m+' phút':'Tắt'}</option>`).join('');}
+}
+function openRemind(){
+  if(!$remind.hidden)return;
+  if(!$setup.hidden)closeSetup(false);
+  rdraft={...rem};$rtext.value=rem.text;$wend.value=rem.work_end;paintRemind();
+  $remind.hidden=false;$bubble.classList.remove('show');
+  invoke('pause_keys',{pause:true});
+  ignoring=false;win.setIgnoreCursorEvents(false).catch(()=>{});
+  win.setFocus().catch(()=>{});
+}
+$remind.addEventListener('change',e=>{const k=e.target.dataset.r;if(k)rdraft[k]=+e.target.value;});
+async function closeRemind(keep){
+  $remind.hidden=true;invoke('pause_keys',{pause:false});
+  if(!keep)return;
+  rdraft.text=$rtext.value.trim().slice(0,60);rdraft.work_end=$wend.value||'';
+  if(rdraft.custom&&!rdraft.text)rdraft.custom=0;
+  setReminders(rdraft);
+  await invoke('save_reminders',{water:rem.water,stand:rem.stand,eyes:rem.eyes,custom:rem.custom,text:rem.text,workEnd:rem.work_end});
+  const on=RKEYS.filter(k=>rem[k]).concat(rem.work_end?['off']:[]);
+  say('greet',on.length?`Ok, ${pn()} sẽ nhắc ${who()} nha! ⏰`:`${pn()} tắt nhắc nhở rồi nha.`,{force:true,ms:3500});
+}
+$remind.addEventListener('submit',e=>{e.preventDefault();closeRemind(true);});
+document.getElementById('rskip').addEventListener('click',()=>closeRemind(false));
 

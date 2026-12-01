@@ -16,34 +16,59 @@ const mirror=g=>`<g transform="translate(240 0) scale(-1 1)">${g}</g>`;
 const both=g=>g+mirror(g);
 const BIG=['Enter','Space','Backspace'];
 
-/* ---- 65% keyboard (16u wide, 5 rows) + a mouse on its right, drawn foreshortened, scene coords ---- */
-const U=16,KX=14,KY=200,YS=.62;
+/* ---- keyboards: 65% compact or 108-key full size (like KuroCat), + a mouse on the right; drawn foreshortened, scene coords ---- */
+const KY=200,YS=.62;let U=16,KX=14,KW=16,KR=5;
 const L1=s=>[...s].map(c=>[/\d/.test(c)?'Digit'+c:'Key'+c,c,1,'a']);
-const ROWS=[
+const SP=w=>[null,'',w]; // empty space between key blocks
+/* [code, label, width in u, type (a letter / m modifier / x accent), rows tall (default 1)] */
+const ROWS65=[
  [['Escape','Esc',1,'x'],...L1('1234567890'),['Minus','-',1,'a'],['Equal','=',1,'a'],['Backspace','⌫',2,'m'],['Delete','Del',1,'m']],
  [['Tab','Tab',1.5,'m'],...L1('QWERTYUIOP'),['BracketLeft','[',1,'a'],['BracketRight',']',1,'a'],['Backslash','\\',1.5,'m'],['PageUp','PgUp',1,'m']],
  [['CapsLock','Caps',1.75,'m'],...L1('ASDFGHJKL'),['Semicolon',';',1,'a'],['Quote',"'",1,'a'],['Enter','Enter',2.25,'x'],['PageDown','PgDn',1,'m']],
  [['ShiftLeft','Shift',2.25,'m'],...L1('ZXCVBNM'),['Comma',',',1,'a'],['Period','.',1,'a'],['Slash','/',1,'a'],['ShiftRight','Shift',1.75,'m'],['ArrowUp','↑',1,'x'],['End','End',1,'m']],
  [['ControlLeft','Ctrl',1.25,'m'],['MetaLeft','Win',1.25,'m'],['AltLeft','Alt',1.25,'m'],['Space','',6.25,'x'],['AltRight','Alt',1,'m'],['Fn','Fn',1,'m'],['ControlRight','Ctrl',1,'m'],['ArrowLeft','←',1,'x'],['ArrowDown','↓',1,'x'],['ArrowRight','→',1,'x']],
 ];
-const KEYS=[],KMAP={};
-ROWS.forEach((row,r)=>{let c=0;row.forEach(([code,label,w,t])=>{const k={code,label,t,x:KX+c*U+.8,y:KY+r*U*YS+.6,w:w*U-1.6,h:U*YS-1.2};k.cx=k.x+k.w/2;k.cy=k.y+k.h/2;KEYS.push(k);KMAP[code]=k;c+=w;});});
-KMAP.MetaRight=KMAP.MetaLeft;KMAP.NumpadEnter=KMAP.Enter;
+const FN=l=>l.map(f=>[f,f,1,'m']);
+/* 108 keys: main block 15u, navigation 3u, numpad 4u, with 0.25u gaps = 22.5u */
+const ROWS108=[
+ [['Escape','Esc',1,'x'],SP(1),...FN(['F1','F2','F3','F4']),SP(.5),...FN(['F5','F6','F7','F8']),SP(.5),...FN(['F9','F10','F11','F12']),SP(.25),['PrintScreen','PrtSc',1,'m'],['ScrollLock','ScrLk',1,'m'],['Pause','Pause',1,'m']],
+ [['Backquote','`',1,'a'],...L1('1234567890'),['Minus','-',1,'a'],['Equal','=',1,'a'],['Backspace','⌫',2,'m'],SP(.25),['Insert','Ins',1,'m'],['Home','Home',1,'m'],['PageUp','PgUp',1,'m'],SP(.25),['NumLock','Num',1,'m'],['NumpadDivide','/',1,'m'],['NumpadMultiply','*',1,'m'],['NumpadSubtract','-',1,'m']],
+ [['Tab','Tab',1.5,'m'],...L1('QWERTYUIOP'),['BracketLeft','[',1,'a'],['BracketRight',']',1,'a'],['Backslash','\\',1.5,'m'],SP(.25),['Delete','Del',1,'m'],['End','End',1,'m'],['PageDown','PgDn',1,'m'],SP(.25),['Numpad7','7',1,'a'],['Numpad8','8',1,'a'],['Numpad9','9',1,'a'],['NumpadAdd','+',1,'m',2]],
+ [['CapsLock','Caps',1.75,'m'],...L1('ASDFGHJKL'),['Semicolon',';',1,'a'],['Quote',"'",1,'a'],['Enter','Enter',2.25,'x'],SP(3.5),['Numpad4','4',1,'a'],['Numpad5','5',1,'a'],['Numpad6','6',1,'a']],
+ [['ShiftLeft','Shift',2.25,'m'],...L1('ZXCVBNM'),['Comma',',',1,'a'],['Period','.',1,'a'],['Slash','/',1,'a'],['ShiftRight','Shift',2.75,'m'],SP(1.25),['ArrowUp','↑',1,'x'],SP(1.25),['Numpad1','1',1,'a'],['Numpad2','2',1,'a'],['Numpad3','3',1,'a'],['NumpadEnter','Ent',1,'x',2]],
+ [['ControlLeft','Ctrl',1.25,'m'],['MetaLeft','Win',1.25,'m'],['AltLeft','Alt',1.25,'m'],['Space','',6.25,'x'],['AltRight','Alt',1.25,'m'],['MetaRight','Win',1.25,'m'],['ContextMenu','Menu',1.25,'m'],['ControlRight','Ctrl',1.25,'m'],SP(.25),['ArrowLeft','←',1,'x'],['ArrowDown','↓',1,'x'],['ArrowRight','→',1,'x'],SP(.25),['Numpad0','0',2,'a'],['NumpadDecimal','.',1,'a']],
+];
+const KBS={'65':{U:16,KX:14,rows:ROWS65},'108':{U:11.5,KX:12,rows:ROWS108}};
 /* the mouse is a pseudo-key, so every rig (paw, beak, tail) can click it the same way */
-const MOUSE={code:'Mouse',label:'',t:'x',cx:287,cy:222};KMAP.Mouse=MOUSE;
-const LETTERS=KEYS.filter(k=>k.t==='a');
+const MOUSE={code:'Mouse',label:'',t:'x',cx:287,cy:222};
+const KEYS=[],KMAP={},LETTERS=[],HOME={};let KIND='65',FLIP=false;
+/* kind = '65' | '108'; flip = turned 180° to face the animal (KuroCat's "facing the cat" view): the row nearest the
+   animal is Space and labels read upside down for the viewer; a key mirrors to column W-c-u and row R-r-tall */
+function layoutKeys(kind=KIND,flip=FLIP){
+  KIND=KBS[kind]?kind:'65';FLIP=!!flip;const L=KBS[KIND];U=L.U;KX=L.KX;KR=L.rows.length;
+  KEYS.length=0;for(const c in KMAP)delete KMAP[c];KW=0;
+  L.rows.forEach((row,r)=>{let c=0;row.forEach(([code,label,u,t,tall=1])=>{if(code)KEYS.push({code,label,t,r,c,u,tall});c+=u;});KW=Math.max(KW,c);});
+  for(const k of KEYS){const c=FLIP?KW-k.c-k.u:k.c,r=FLIP?KR-k.r-k.tall:k.r;
+    k.x=KX+c*U+.8;k.y=KY+r*U*YS+.6;k.w=k.u*U-1.6;k.h=k.tall*U*YS-1.2;k.cx=k.x+k.w/2;k.cy=k.y+k.h/2;KMAP[k.code]=k;}
+  KMAP.MetaRight=KMAP.MetaRight||KMAP.MetaLeft;KMAP.NumpadEnter=KMAP.NumpadEnter||KMAP.Enter;KMAP.Mouse=MOUSE;
+  LETTERS.length=0;LETTERS.push(...KEYS.filter(k=>k.code.startsWith('Key')));
+  /* resting paws sit on F and J, left paw on whichever is on the left */
+  const [l,r]=[KMAP.KeyF,KMAP.KeyJ].sort((a,b)=>a.cx-b.cx);HOME.L=[l.cx,l.cy-1];HOME.R=[r.cx,r.cy-1];
+}
+layoutKeys();
 function keyboard(a,down){
   const acc=a.accent,cols={a:['#e3dccc','#fffaf0','#5e5868'],m:['#cdc5b6','#ece5d8','#5e5868'],x:[shade(acc,-.28),acc,'#ffffff']};
-  const w=16*U+12,h=5*U*YS+12;
+  const w=KW*U+12,h=KR*U*YS+12,z=Math.min(1,U/16*1.12); // z: label size for the denser 108-key board
   let s=`<ellipse cx="150" cy="${KY+h+2}" rx="146" ry="8" fill="#000" opacity=".12"/><g class="kb">`+
     `<rect x="${KX-6}" y="${KY-6}" width="${w}" height="${h+7}" rx="9" fill="#24202f"/>`+
     `<rect x="${KX-6}" y="${KY-6}" width="${w}" height="${h}" rx="9" fill="#3a3550"/>`+
     `<rect x="${KX-3}" y="${KY-3}" width="${w-6}" height="${h-6}" rx="6" fill="#2c283c"/>`+
-    `<circle cx="${KX+w-14}" cy="${KY-2.5}" r="1.4" fill="${acc}"/>`;
-  for(const k of KEYS){const [b,t,ink]=cols[k.t],one=k.t==='a'&&k.label.length===1;
-    s+=`<g class="key${down&&down.includes(k.code)?' down':''}" data-code="${k.code}"><rect x="${k.x}" y="${k.y}" width="${k.w}" height="${k.h}" rx="2.2" fill="${b}"/><g class="top"><rect x="${k.x+1.4}" y="${k.y+.2}" width="${k.w-2.8}" height="${k.h-2.6}" rx="1.8" fill="${t}"/>`+
-      (k.label?`<text x="${one?k.cx:k.x+2.6}" y="${k.y+5.4}" font-size="${k.label.length>2?3.6:4.4}" font-family="Segoe UI,system-ui,sans-serif" font-weight="600" fill="${ink}" ${one?'text-anchor="middle"':''}>${k.label}</text>`:'')+
-      (k.code==='KeyF'||k.code==='KeyJ'?`<rect x="${k.cx-2}" y="${k.y+k.h-4.4}" width="4" height=".9" rx=".45" fill="${ink}" opacity=".6"/>`:'')+`</g></g>`;}
+    `<circle cx="${FLIP?KX+8:KX+w-14}" cy="${FLIP?KY+h-9.5:KY-2.5}" r="1.4" fill="${acc}"/>`;
+  for(const k of KEYS){const [b,t,ink]=cols[k.t],one=k.t==='a'&&k.label.length===1,fy=k.y+U*YS/2-1.2;
+    s+=`<g class="key${down&&down.includes(k.code)?' down':''}" data-code="${k.code}"><rect x="${k.x}" y="${k.y}" width="${k.w}" height="${k.h}" rx="${2.2*z}" fill="${b}"/><g class="top"><rect x="${k.x+1.4*z}" y="${k.y+.2}" width="${k.w-2.8*z}" height="${k.h-2.6*z}" rx="${1.8*z}" fill="${t}"/>`+
+      (FLIP?`<g transform="rotate(180 ${k.cx.toFixed(1)} ${(k.tall>1?k.cy-1.2:fy).toFixed(1)})">`:'')+
+      (k.label?`<text x="${one?k.cx:k.x+2.6*z}" y="${(k.y+5.4*z).toFixed(2)}" font-size="${((k.label.length>2?3.6:4.4)*z).toFixed(2)}" font-family="Segoe UI,system-ui,sans-serif" font-weight="600" fill="${ink}" ${one?'text-anchor="middle"':''}>${k.label}</text>`:'')+
+      (k.code==='KeyF'||k.code==='KeyJ'?`<rect x="${k.cx-2*z}" y="${k.y+k.h-4.4*z}" width="${4*z}" height=".9" rx=".45" fill="${ink}" opacity=".6"/>`:'')+(FLIP?'</g>':'')+`</g></g>`;}
   const m=MOUSE;
   s+=S(`M${KX+w-12} ${KY-6} C${KX+w-8} ${KY-18} ${m.cx} ${KY-14} ${m.cx} ${m.cy-12}`,'#24202f',1.6)+
     `<ellipse cx="${m.cx}" cy="${m.cy+12}" rx="11" ry="3" fill="#000" opacity=".15"/>`+
@@ -54,8 +79,9 @@ function keyboard(a,down){
 }
 
 /* ---- typing rig: effectors that reach keys (scene coords; animal art sits at x+10) ---- */
-const SH={L:[96,190],R:[164,190]},HOME={L:[KMAP.KeyF.cx,KMAP.KeyF.cy-1],R:[KMAP.KeyJ.cx,KMAP.KeyJ.cy-1]};
-const side=k=>k.cx<130?'L':'R';
+const SH={L:[96,190],R:[164,190]};
+/* left or right paw: split at the middle of the resting keys F and J (not the animal), so it works on every layout */
+const side=k=>k.cx<(HOME.L[0]+HOME.R[0])/2?'L':'R';
 const armD=(s,[px,py])=>{const[sx,sy]=SH[s];return `M${sx} ${sy} Q${(sx+(px-sx)*.3).toFixed(1)} ${(Math.min(sy,py)-4).toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)}`;};
 const bez=(p0,p1,p2,p3,t)=>{const u=1-t;return [0,1].map(i=>u*u*u*p0[i]+3*u*u*t*p1[i]+3*u*t*t*p2[i]+t*t*t*p3[i]);};
 /* variable-width tube along [x,y,w] points → {fill: closed outline, edge: open outline without the start cap} */
@@ -207,11 +233,56 @@ const A=[
   pattern:(a,d)=>S('M84 66 l4 6 M96 58 l3 6 M146 58 l-3 6 M158 66 l-4 6 M60 112 l6 2 M180 112 l-6 2',shade(a.fur,-.18),2),
   front:(a,d)=>d.P('M80 128 C80 110 98 106 120 106 C142 106 160 110 160 128 C160 150 144 160 120 160 C96 160 80 150 80 128Z',a.fur2)+d.E(106,121,5,3,a.line,false)+d.E(134,121,5,3,a.line,false)+
     d.C(120,44,15,'#f29a2e')+`<circle cx="114" cy="39" r="4" fill="#fff" opacity=".55"/>`+S('M120 30 L119 35',a.line,2.4)+d.P('M120 31 C124 21 136 19 141 23 C135 31 127 33 120 31Z','#6fb34f')},
+ {id:'tho',chi:'Thỏ',name:'Thỏ',fur:'#f6f2ef',fur2:'#ffffff',line:'#6b5a60',accent:'#f2a9bd',head:[110,64,54],eyeY:108,mouthY:134,blush:[126,46],iris:'#7a4a5a',
+  speed:.55,lift:16,hold:600,
+  how:'Gõ nhún nhảy',howLong:'Hai chân trước gõ nhún nhảy như đang chạy. Gặp Space thì nhảy cẫng lên, hiện ngôi sao.',
+  fx:k=>k.code==='Space'?['star']:[],
+  note:'Thỏ trắng tai dài hồng, mũi hồng, răng thỏ, đuôi bông.',
+  tail:(a,d)=>d.C(176,200,11,'#ffffff'),
+  ears:(a,d)=>both(`<g transform="rotate(-12 92 46)">${d.E(92,46,13,36,a.fur)}${d.E(92,50,6.5,25,'#f7b7c5',false)}</g>`),
+  front:(a,d)=>d.P('M114 121 Q120 116 126 121 Q120 128 114 121Z','#f08aa6')+both(S('M98 126 L74 120 M98 132 L72 134',a.line,1.8))+`<path d="M116 137 h8 v6 q-4 2 -8 0z" fill="#fff" stroke="${a.line}" stroke-width="1.6"/>`+S('M120 137 L120 143',a.line,1.2)},
+ {id:'cao',chi:'Cáo',name:'Cáo',fur:'#f08a3e',fur2:'#fff4e8',line:'#6b3410',accent:'#f08a3e',fluff:true,head:[106,68,56],eyeY:104,mouthY:138,blush:[126,48],iris:'#7a4a10',
+  speed:.5,
+  how:'Gõ lanh lẹ, tinh ranh',howLong:'Gõ nhanh nhẹn, tinh ranh. Gặp Enter thì vẫy cái đuôi bông to.',
+  fx:k=>k.code==='Enter'?['wag']:[],
+  note:'Cáo cam tai nhọn chóp đen, mặt trắng, đuôi bông to chóp trắng.',
+  tail:(a,d)=>`<g class="wag">${d.T('M166 198 C204 204 230 178 214 146',a.fur,16)}${d.C(214,146,10,a.fur2)}</g>`,
+  ears:(a,d)=>both(d.P('M62 86 L60 24 L106 58 Z',a.fur)+d.P('M69 74 L67 40 L92 58Z',a.fur2,false)+d.P('M60 24 L62 42 L74 34Z','#3b2a22',false)),
+  front:(a,d)=>d.P('M62 114 Q92 112 120 126 Q148 112 178 114 Q170 154 120 162 Q70 154 62 114Z',a.fur2,false)+d.E(120,126,7,5,'#3b2a22')+`<ellipse cx="118" cy="124.5" rx="2.4" ry="1.3" fill="#fff" opacity=".7"/>`},
+ {id:'canhcut',chi:'Cánh cụt',name:'Chim cánh cụt',fur:'#2f3446',fur2:'#ffffff',line:'#1c1f2b',accent:'#f2b632',head:[106,68,56],eyeY:104,beak:true,noWattle:true,wings:true,blush:[126,48],iris:'#3a4a6a',
+  speed:.4,lift:8,
+  how:'Vỗ bằng vây',howLong:'Hai cái vây nhỏ vỗ phím lạch bạch. Gặp Enter thì hiện ngôi sao.',
+  fx:k=>k.code==='Enter'?['star']:[],
+  note:'Chim cánh cụt nhỏ lưng xanh đen, mặt và bụng trắng, mỏ cam, vây nhỏ.',
+  tail:(a,d)=>d.P('M168 200 L186 206 L170 212Z',a.fur),
+  ears:()=>'',
+  front:(a,d)=>d.P('M120 84 C100 64 64 70 64 104 C64 138 92 154 120 154 C148 154 176 138 176 104 C176 70 140 64 120 84Z',a.fur2,false)},
+ {id:'ech',chi:'Ếch',name:'Ếch',fur:'#7cc86a',fur2:'#eaf6c8',line:'#2f6a2a',accent:'#7cc86a',head:[114,72,48],eyeY:74,eyeDX:34,mouthY:132,blush:[128,50],iris:'#3a6a1a',
+  speed:.45,lift:12,
+  how:'Gõ bằng tay dính',howLong:'Gõ bằng bàn tay có giác bám, dính phím chắc nịch. Gặp Enter thì hiện ngôi sao.',
+  fx:k=>k.code==='Enter'?['star']:[],
+  note:'Ếch xanh mắt lồi trên đỉnh đầu, bụng vàng nhạt, má hồng.',
+  tail:()=>'',
+  ears:(a,d)=>both(d.C(86,74,22,a.fur)),
+  pattern:(a,d)=>d.E(120,150,64,20,a.fur2,false)+[[150,96],[160,110],[90,100]].map(([x,y])=>d.C(x,y,3.5,shade(a.fur,-.15),false)).join(''),
+  front:(a,d)=>d.C(112,118,1.8,a.line,false)+d.C(128,118,1.8,a.line,false)},
+ {id:'thantai',chi:'Thần tài',name:'Mèo thần tài',fur:'#fffdf8',fur2:'#fffdf8',line:'#5b4a45',accent:'#e8463a',head:[106,66,56],eyeY:106,mouthY:130,iris:'#6a5a2a',oneArm:'R',
+  speed:.4,
+  how:'Một tay vẫy, một tay gõ',howLong:'Tay trái giơ cao vẫy khách vẫy tiền, tay phải gõ phím. Gặp Enter thì hiện ngôi sao, tiền về!',
+  pick:k=>[['R',0]],fx:k=>k.code==='Enter'?['star']:[],
+  note:'Mèo thần tài trắng, tai đỏ, đốm cam và đen, tay trái giơ cao vẫy liên tục.',
+  tail:(a,d)=>d.T('M166 200 C200 206 220 186 212 162',a.fur,9),
+  ears:(a,d)=>both(d.P('M64 84 L68 34 L106 58 Z',a.fur)+d.P('M73 72 L75 47 L95 60Z','#e8463a',false)),
+  pattern:(a,d)=>d.E(168,72,24,17,'#f2a356',false)+d.E(78,68,17,12,'#3b3236',false),
+  /* raised beckoning paw: rocks back and forth (class "beckon", animated in the app) */
+  detail:(a,d)=>`<g class="beckon">${d.T('M68 178 C56 162 50 142 50 124',a.fur,17)}${d.E(50,114,14,13,a.fur)}`+
+    [[-6,-3],[0,-6],[6,-3]].map(([x,y])=>`<circle cx="${50+x}" cy="${114+y}" r="2.3" fill="#f4a6b8"/>`).join('')+`<ellipse cx="50" cy="118" rx="5" ry="3.4" fill="#f4a6b8"/></g>`,
+  front:(a,d)=>d.P('M114 118 L126 118 L120 125Z','#f08aa6')+both(S('M96 124 L68 117 M96 130 L66 133',a.line,2))},
 ];
 
 function rig(a){
   const E={};
-  if(!a.noArms) for(const s of ['L','R']) E[s]={kind:'arm',home:HOME[s],lift:a.lift||(a.hoof?18:9),speed:a.speed||.35,hold:a.hold||900};
+  if(!a.noArms) for(const s of a.oneArm?[a.oneArm]:['L','R']) E[s]={kind:'arm',home:HOME[s],lift:a.lift||(a.hoof?18:9),speed:a.speed||.35,hold:a.hold||900};
   if(a.cp) E.H={kind:'head',home:[a.cp[0]+10,a.cp[1]],lift:a.headLift||10,speed:a.headSpeed||.45,hold:a.headHold||250,peck:a.peck,pivot:a.pivot};
   if(a.tailFx) E.T={kind:'tail',...a.tailFx,lift:a.lift||8,speed:.4,hold:a.hold||650};
   return E;
@@ -250,7 +321,7 @@ function mouth(a,ex,d){
   const x=120,y=a.mouthY||130,l=a.line;
   if(a.beak){
     const open=['happy','surprised','cry','love'].includes(ex);
-    const wattle=y=>d.E(120,y,7,10,'#e8463a');
+    const wattle=y=>a.noWattle?'':d.E(120,y,7,10,'#e8463a');
     return open? wattle(150)+`<path d="M110 126 L130 126 L120 142Z" fill="#c2384f"/>`+d.P('M110 130 L130 130 L120 142Z','#f59a2e')+d.P('M106 118 Q120 112 134 118 L120 130 Z','#f59a2e')
                : wattle(146)+d.P('M106 118 Q120 112 134 118 L120 136 Z','#f59a2e')+S('M112 126 L128 126',l,2)+`<ellipse cx="114" cy="119" rx="3" ry="1.4" fill="#fff" opacity=".6"/>`;
   }
@@ -332,7 +403,7 @@ function art(a,ex,opt={}){
   </g></g>
   ${keyboard(a,[...(opt.down||[]),...fp.down])}
   ${E.T?tailSvg(a,E.T,pos('T')):''}
-  ${E.L?armSvg(a,'L',pos('L'))+armSvg(a,'R',pos('R')):''}
+  ${['L','R'].filter(s=>E[s]).map(s=>armSvg(a,s,pos(s))).join('')}
   <g transform="translate(10 0)"><g class="headG" transform="${hXf}"><g class="${opt.anim?'breath':''}">
     ${a.ears(a,d)}
     ${a.fluff?fluff(a):''}

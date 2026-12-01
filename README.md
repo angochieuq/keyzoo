@@ -29,14 +29,17 @@ Vào mục [**Releases**](../../releases/latest):
 
 ## Có gì vui
 
-- **14 con vật**:
+- **19 con vật**:
   - 12 con giáp kiểu Việt: Tý (Chuột), Sửu (Trâu nước), Dần (Hổ), **Mão là Mèo** (không phải Thỏ), Thìn (Rồng), Tỵ (Rắn), Ngọ (Ngựa), Mùi (Dê), Thân (Khỉ), Dậu (Gà trống), Tuất (Chó vàng), Hợi (Lợn).
-  - Thêm **Gấu trúc** và **Capybara** đội trái quýt.
+  - Thêm **Gấu trúc**, **Capybara** đội trái quýt, **Thỏ**, **Cáo**, **Chim cánh cụt**, **Ếch** và **Mèo thần tài** (một tay vẫy tiền, một tay gõ phím).
 - **Của riêng từng người** (chuột phải → *Tên & màu sắc…*, lần đầu mở app sẽ tự hỏi):
-  - **Tên của bạn** và **cách gọi** (anh / chị / em / bạn). Đặt tên "Lan", chọn "Chị" thì thú cưng xưng "em" và gọi "chị Lan": *"Tay chị Lan gắn động cơ hả?"*, *"Ai làm chị Lan buồn là em cắn đó!"*.
+  - **Tên của bạn** và **cách gọi**: anh / chị / em / bạn / sếp / 3by / ox / bx, hoặc tự ghi kiểu gì cũng được ("ox húi", "bx hơm"…). Đặt tên "Lan", chọn "Chị" thì thú cưng xưng "em" và gọi "chị Lan": *"Tay chị Lan gắn động cơ hả?"*, *"Ai làm chị Lan buồn là em cắn đó!"*.
+  - **Thú cưng xưng là**: tự động, em, tui, tớ, bé.
   - **Tên thú cưng**, đeo trên thẻ vàng ở vòng cổ. Mỗi con một tên. Chữ tự co cho vừa thẻ.
   - **Màu bàn phím** và **màu vòng cổ**, xem trước ngay khi bấm.
-- **Gõ phím theo bản tính**: con vật gõ đúng phím bạn bấm trên bàn phím cơ 65%.
+- **Hai kiểu bàn phím** như KuroCat: **65%** gọn hoặc **108 phím** đầy đủ có cụm số. Mỗi kiểu đều **xoay ngược được** cho bàn phím quay về phía thú cưng (chuột phải → *Bàn phím*).
+- **Nhắc nhở** (chuột phải → *Nhắc nhở…*): uống nước (mặc định mỗi 60 phút), đứng dậy vận động, cho mắt nghỉ, một lời nhắc tự ghi, và **giờ tan làm**: trước 5 phút báo *"Còn 5 phút nữa là rời xa tư bản, chuẩn bị đi!"*, đúng giờ thì *"Hết giờ làm rồi, xủi lẹ đi!"*. Bạn rời máy thì thú cưng chờ bạn quay lại mới nhắc.
+- **Gõ phím theo bản tính**: con vật gõ đúng phím bạn bấm.
   - Gà mổ bằng mỏ, Rắn chọt bằng đuôi thon nhọn, Khỉ quơ đuôi bấm phím xa.
   - Trâu dậm móng chậm mà chắc, Ngựa nhấc móng phi nước đại.
   - Hổ vồ cả hai chân khi bấm Space, Rồng phun lửa khi bấm Enter, Chó càng gõ đuôi càng vẫy.
@@ -58,7 +61,9 @@ Vào mục [**Releases**](../../releases/latest):
 - **Chuột phải** vào thú cưng, hoặc vào icon ở khay hệ thống, để mở menu:
   - chọn con vật
   - kích thước (Nhỏ / Vừa / Lớn)
+  - bàn phím (65% / 108 phím, quay về phía thú cưng)
   - tên & màu sắc
+  - nhắc nhở
   - tiếng gõ phím
   - hiện chữ khi gõ
   - luôn nằm trên cùng
@@ -87,7 +92,7 @@ File ra ở `app/src-tauri/target/release/` (bản chạy liền `keyzoo.exe`) v
 
 | Thư mục / file | Nội dung |
 | --- | --- |
-| `app/ui/zodiac.js` | Hình 14 con vật (vẽ bằng SVG), bàn phím, con chuột, thẻ tên và cách từng con gõ phím |
+| `app/ui/zodiac.js` | Hình 19 con vật (vẽ bằng SVG), 2 kiểu bàn phím, con chuột, thẻ tên và cách từng con gõ phím |
 | `app/ui/lines.js` | Toàn bộ câu thoại, sửa thoải mái |
 | `app/ui/main.js` | Hoạt ảnh, biểu cảm, bong bóng thoại, tiếng gõ, thẻ "Làm quen" |
 | `app/src-tauri/src/main.rs` | Cửa sổ trong suốt, menu, lưu cài đặt, bắt phím và chuột toàn máy (Tauri v2 + Rust) |

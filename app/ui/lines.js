@@ -4,7 +4,7 @@
 /* tiếng kêu riêng của từng con */
 const SOUND={ty:'Chít chíttttt~',suu:'Nghé ọọọọ~',dan:'Grừuuuuu~',mao:'Meowwwwww~',thin:'Gràoooooo~',ty2:'Xìiiiiiii~',
   ngo:'Hí híiiiii~',mui:'Be beeeeee~',than:'Uki ukiiii~',dau:'Ò ó oooooo~',tuat:'Gâu gâuuuuu~',hoi:'Ụt ịttttttt~',
-  panda:'Ưm ưmmmmm~',capy:'Chilllll~'};
+  panda:'Ưm ưmmmmm~',capy:'Chilllll~',tho:'Hí hí, nhảy nhảy~',cao:'Ring ding ding~',canhcut:'Lạch bạch lạch bạch~',ech:'Ộp ộp ộppp~',thantai:'Meo meo, tiền vô như nước~'};
 
 /* câu riêng theo tính cách từng con (nói ngẫu nhiên lúc đang gõ) */
 const OWN={
@@ -36,6 +36,16 @@ const OWN={
          'Mệt quá, cho tui lăn một vòng đã…','Tui là quốc bảo đó, gõ nhẹ tay thôi!','Ăn trúc, ngủ, gõ phím. Đời vậy là đủ!'],
   capy:['Bình tĩnh… deadline rồi cũng qua thôi.','Tui chơi được với tất cả, trừ deadline.','Sếp la thì cứ gật gù, chill thôi~',
         'Trái quýt trên đầu là bùa bình an đó!','Ngâm nước ấm xíu rồi gõ tiếp nha~','Gõ nhanh làm chi, đời còn dài mà…'],
+  tho:['Gõ nhanh lên, tui còn đi ăn cà rốt!','Tai tui dài nghe hết tiếng sếp đi tới đó!','Nhảy một cái là xong deadline!',
+       'Cà rốt đâu? Không có cà rốt không gõ!','Tui nhanh như thỏ… à mà tui là thỏ thật!','Rùa còn chạy nhanh hơn bạn gõ đó!'],
+  cao:['Tui tinh ranh lắm, đừng hòng giấu tab game!','What does the fox say? Gõ lẹ lên!','Đuôi tui bông nhất công ty!',
+       'Kế hoạch của tui: gõ ít, lương nhiều.','Cáo già văn phòng là tui đây!','Ring ding ding… deadline tới rồi kìa!'],
+  canhcut:['Lạch bạch lạch bạch, gõ chậm mà chắc!','Máy lạnh văn phòng là nhà tui đó!','Tui mặc vest sẵn, họp lúc nào cũng được!',
+       'Trượt bụng một cái là tới giờ về!','Ở đây nóng quá, bật lạnh thêm đi!','Tui không bay được nhưng gõ được!'],
+  ech:['Ộp ộp! Bắt được con bug rồi!','Ngồi đáy giếng mà gõ phím nè!','Trời mưa là tui vui nhất!',
+       'Nhảy qua deadline một phát!','Tui ăn bug thay cơm đó!','Ộp… làm xong việc chưa mà ngồi đây?'],
+  thantai:['Vẫy tay một cái, tiền về một đống!','Gõ đi, gõ nữa đi, lương tăng tới nơi!','Tui vẫy khách vô, bạn chốt đơn nha!',
+       'Hôm nay ngày đẹp, chốt deal là trúng!','Mèo thần tài phù hộ, không bị trừ lương!','Tiền vô như nước, tiền ra nhỏ giọt như cà phê phin!'],
 };
 
 /* câu dành riêng cho người dùng đã đặt tên / cách gọi (menu "Tên & màu sắc…").
@@ -50,6 +60,23 @@ const MINE={
   idle:['{Ai} đi đâu rồi? {Tui} nhớ quá…','{Ai} ơi, về gõ với {tui} đi mà~'],
   lunch:['{Ai} ơi, tới giờ ăn trưa rồi, đừng bỏ bữa nha!'],
   late:['Trễ rồi {ai} ơi, về nhà nghỉ ngơi đi mà!'],
+};
+
+/* nhắc nhở (menu "Nhắc nhở…"), cùng ký hiệu {ai}/{Ai}/{tui}/{Tui} như trên */
+const REMIND={
+  water:['{Ai} ơi, uống nước đi nè! 💧','Tới giờ uống nước rồi {ai}, một ngụm thôi cũng được!','Uống nước đi {ai}, da đẹp dáng xinh nè~',
+         'Khô cổ chưa {ai}? Đi lấy ly nước đi!','{Tui} nhắc nè: nước lọc là chân ái!'],
+  stand:['Đứng dậy vươn vai xíu đi {ai}!','Ngồi lâu đau lưng á, đi một vòng đi {ai}!','Vận động 2 phút rồi gõ tiếp nha {ai}!',
+         'Đứng lên lắc lư cùng {tui} nè~'],
+  eyes:['Nhìn ra xa 20 giây cho mắt nghỉ nha {ai}!','Chớp mắt vài cái đi {ai}, mắt khô rồi đó!','Rời màn hình xíu đi {ai}, nhìn cây xanh nè~'],
+  /* 5 phút trước giờ tan làm */
+  soon:['Còn 5 phút nữa là rời xa tư bản, chuẩn bị đi {ai}! 🎒','Đếm ngược 5 phút! Lưu file, cất đồ, sẵn sàng xủi!',
+        '5 phút nữa thôi, đừng nhận thêm việc gì nha {ai}!','Sắp được thả rồi {ai} ơi, giả vờ bận thêm 5 phút nữa thôi!',
+        'Tắt bớt tab đi {ai}, 5 phút nữa là tự do!','Nhìn đồng hồ đi {ai}… 5 phút nữa là hết làm công rồi!'],
+  /* đúng giờ tan làm */
+  off:['Hết giờ làm rồi, xủi lẹ đi {ai}! 🏃','Tan ca! Tư bản hết quyền với {ai} rồi!','Hết giờ rồi, ở lại là làm free cho tư bản đó!',
+       'Xủi thôi {ai}! Việc chưa xong thì mai tính!','Tắt máy, đi về, ăn cơm, nằm lướt điện thoại thôi {ai}!',
+       'Giờ này còn ngồi đây là sếp tưởng {ai} thích OT đó nha!','Chuông tan ca reo rồi {ai} ơi, chạy ngay kẻo sếp gọi lại!'],
 };
 
 const LINES={

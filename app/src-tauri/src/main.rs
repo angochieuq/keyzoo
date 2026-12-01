@@ -29,13 +29,35 @@ const ANIMALS: &[(&str, &str)] = &[
     // not zodiac: shown after a separator
     ("panda", "Gấu trúc"),
     ("capy", "Capybara"),
+    ("tho", "Thỏ"),
+    ("cao", "Cáo"),
+    ("canhcut", "Chim cánh cụt"),
+    ("ech", "Ếch"),
+    ("thantai", "Mèo thần tài"),
 ];
 const ZODIAC: usize = 12;
-/// how the pet may call the user
-const CALLS: [&str; 4] = ["anh", "chị", "em", "bạn"];
+const KEYBOARDS: [(&str, &str); 2] = [("65", "65% (gọn)"), ("108", "108 phím (đầy đủ)")];
 const SIZES: [(&str, &str, f64); 3] = [("s", "Nhỏ", 0.7), ("m", "Vừa", 1.0), ("l", "Lớn", 1.35)];
 const BASE_W: f64 = 300.0;
 const BASE_H: f64 = 360.0; // 272 for the pet + room above it for the speech bubble
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
+struct Remind {
+    water: u32,
+    stand: u32,
+    eyes: u32,
+    custom: u32,
+    /// text of the custom reminder
+    text: String,
+    /// end of the working day "HH:MM" ("" = off): a heads-up 5 minutes before, then "time to go"
+    work_end: String,
+}
+impl Default for Remind {
+    fn default() -> Self {
+        Self { water: 60, stand: 0, eyes: 0, custom: 0, text: String::new(), work_end: "17:30".into() }
+    }
+}
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
@@ -48,9 +70,15 @@ struct Settings {
     sound: bool,
     /// float each pressed key's label above the keyboard
     popups: bool,
-    /// the user's name and how the pet calls them (anh / chị / em / bạn)
+    /// the user's name, how the pet calls them (anh / chị / sếp / 3by / anything typed) and itself ("" = automatic)
     name: String,
     call: String,
+    selfcall: String,
+    /// keyboard kind ("65" compact or "108" full size) and whether it is turned to face the animal
+    kb_layout: String,
+    flip: bool,
+    /// reminder intervals in minutes (0 = off)
+    remind: Remind,
     /// keyboard accent and collar colours, "#rrggbb" or "" for the animal's own
     kb: String,
     collar: String,
@@ -70,6 +98,10 @@ impl Default for Settings {
             popups: true,
             name: String::new(),
             call: "bạn".into(),
+            selfcall: String::new(),
+            kb_layout: "65".into(),
+            flip: false,
+            remind: Remind::default(),
             kb: String::new(),
             collar: String::new(),
             pets: HashMap::new(),
@@ -82,7 +114,9 @@ struct MenuParts {
     menu: Menu<Wry>,
     animals: Vec<CheckMenuItem<Wry>>,
     sizes: Vec<CheckMenuItem<Wry>>,
+    layouts: Vec<CheckMenuItem<Wry>>,
     top: CheckMenuItem<Wry>,
+    flip: CheckMenuItem<Wry>,
     auto: CheckMenuItem<Wry>,
     sound: CheckMenuItem<Wry>,
     popups: CheckMenuItem<Wry>,
@@ -111,13 +145,27 @@ fn get_settings(state: State<AppState>) -> Settings {
 
 /// save the settings card; values come from the page, so they are checked before use
 #[tauri::command]
-fn save_profile(name: String, call: String, kb: String, collar: String, animal: String, pet: String, state: State<AppState>) {
+#[allow(clippy::too_many_arguments)]
+fn save_profile(
+    name: String,
+    call: String,
+    selfcall: String,
+    kb: String,
+    collar: String,
+    animal: String,
+    pet: String,
+    state: State<AppState>,
+) {
     let colour = |c: &str| c.is_empty() || (c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|h| h.is_ascii_hexdigit()));
     let clip = |t: &str, n: usize| t.trim().chars().take(n).collect::<String>();
     let mut s = state.settings.lock().unwrap();
     s.name = clip(&name, 20);
-    if CALLS.contains(&call.as_str()) {
-        s.call = call;
+    let words = |t: &str, n: usize| Some(clip(t, n)).filter(|w| !w.chars().any(char::is_control));
+    if let Some(c) = words(&call, 16).filter(|c| !c.is_empty()) {
+        s.call = c;
+    }
+    if let Some(c) = words(&selfcall, 8) {
+        s.selfcall = c;
     }
     if colour(&kb) {
         s.kb = kb;
@@ -144,6 +192,22 @@ fn pause_keys(pause: bool) {
     #[cfg(windows)]
     key_hook::pause(pause);
     let _ = pause;
+}
+
+/// save the reminder card: minutes per reminder (capped at 8 hours) and the custom text
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn save_reminders(water: u32, stand: u32, eyes: u32, custom: u32, text: String, work_end: String, state: State<AppState>) {
+    let m = |v: u32| v.min(480);
+    let text: String = text.trim().chars().filter(|c| !c.is_control()).take(60).collect();
+    // "HH:MM" with a real hour and minute, anything else = off
+    let ok = |t: &str| {
+        let (h, mm) = t.split_once(':').unwrap_or(("x", "x"));
+        h.len() == 2 && mm.len() == 2 && h.parse::<u8>().is_ok_and(|h| h < 24) && mm.parse::<u8>().is_ok_and(|m| m < 60)
+    };
+    let work_end = if ok(&work_end) { work_end } else { String::new() };
+    state.settings.lock().unwrap().remind = Remind { water: m(water), stand: m(stand), eyes: m(eyes), custom: m(custom), text, work_end };
+    state.save();
 }
 
 #[tauri::command]
@@ -209,12 +273,25 @@ fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<M
     let sound = CheckMenuItemBuilder::with_id("sound", "Tiếng gõ phím").checked(s.sound).build(app)?;
     let popups = CheckMenuItemBuilder::with_id("popups", "Hiện chữ khi gõ").checked(s.popups).build(app)?;
     let profile = MenuItemBuilder::with_id("profile", "Tên & màu sắc…").build(app)?;
+    let remind = MenuItemBuilder::with_id("remind", "Nhắc nhở…").build(app)?;
+    let flip = CheckMenuItemBuilder::with_id("flip", "Quay về phía thú cưng").checked(s.flip).build(app)?;
+    let layouts: Vec<CheckMenuItem<Wry>> = KEYBOARDS
+        .iter()
+        .map(|(id, name)| CheckMenuItemBuilder::with_id(format!("kb:{id}"), *name).checked(*id == s.kb_layout).build(app))
+        .collect::<Result<_, _>>()?;
+    let mut kb_menu = SubmenuBuilder::new(app, "Bàn phím");
+    for i in &layouts {
+        kb_menu = kb_menu.item(i);
+    }
+    let kb_menu = kb_menu.separator().item(&flip).build()?;
     let show = MenuItemBuilder::with_id("toggle", "Ẩn thú cưng").build(app)?;
     let quit = MenuItemBuilder::with_id("quit", "Thoát").build(app)?;
     let menu = MenuBuilder::new(app)
         .item(&animal_menu.build()?)
         .item(&size_menu.build()?)
+        .item(&kb_menu)
         .item(&profile)
+        .item(&remind)
         .separator()
         .item(&sound)
         .item(&popups)
@@ -224,7 +301,7 @@ fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<M
         .item(&show)
         .item(&quit)
         .build()?;
-    Ok(MenuParts { menu, animals, sizes, top, auto, sound, popups, show })
+    Ok(MenuParts { menu, animals, sizes, layouts, top, flip, auto, sound, popups, show })
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
@@ -240,6 +317,12 @@ fn on_menu(app: &AppHandle, id: &str) {
         }
         let _ = win.emit("animal", a);
         let _ = win.show();
+    } else if let Some(kb) = id.strip_prefix("kb:") {
+        st.settings.lock().unwrap().kb_layout = kb.to_string();
+        for (item, (k, _)) in p.layouts.iter().zip(KEYBOARDS) {
+            let _ = item.set_checked(k == kb);
+        }
+        let _ = win.emit("layout", kb);
     } else if let Some(sz) = id.strip_prefix("s:") {
         st.settings.lock().unwrap().size = sz.to_string();
         for (i, item) in p.sizes.iter().enumerate() {
@@ -272,10 +355,16 @@ fn on_menu(app: &AppHandle, id: &str) {
                 let _ = if on { al.disable() } else { al.enable() };
                 let _ = p.auto.set_checked(al.is_enabled().unwrap_or(!on));
             }
-            "profile" => {
+            "profile" | "remind" => {
                 let _ = win.show();
                 let _ = win.set_focus();
-                let _ = win.emit("profile", ());
+                let _ = win.emit(id, ());
+            }
+            "flip" => {
+                let mut s = st.settings.lock().unwrap();
+                s.flip = !s.flip;
+                let _ = p.flip.set_checked(s.flip);
+                let _ = win.emit("flip", s.flip);
             }
             "toggle" => {
                 let visible = win.is_visible().unwrap_or(true);
@@ -325,6 +414,10 @@ fn vk_code(vk: u32) -> Option<String> {
         0x27 => "ArrowRight",
         0x28 => "ArrowDown",
         0x2C => "PrintScreen",
+        0x13 => "Pause",
+        0x5D => "ContextMenu",
+        0x90 => "NumLock",
+        0x91 => "ScrollLock",
         0x2D => "Insert",
         0x2E => "Delete",
         0x5B => "MetaLeft",
@@ -550,7 +643,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![get_settings, show_menu, save_profile, pause_keys])
+        .invoke_handler(tauri::generate_handler![get_settings, show_menu, save_profile, save_reminders, pause_keys])
         .on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()))
         .on_window_event(|win, ev| {
             // save on every move so the spot survives shutdowns and crashes
