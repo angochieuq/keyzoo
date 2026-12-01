@@ -1,5 +1,6 @@
 /* Shared zodiac art + typing rig. Extracted from art-preview/12-con-giap.html (the approved draft). */
-const EXPR=[['idle','Bình thường'],['blink','Chớp mắt'],['happy','Vui'],['shy','Ngại ngùng'],['sleepy','Buồn ngủ'],['grumpy','Cáu'],['surprised','Ngạc nhiên'],['love','Thích quá'],['cry','Mếu'],['focus','Chăm gõ']];
+const EXPR=[['idle','Bình thường'],['blink','Chớp mắt'],['happy','Vui'],['shy','Ngại ngùng'],['sleepy','Buồn ngủ'],['grumpy','Cáu'],['surprised','Ngạc nhiên'],['love','Thích quá'],['cry','Mếu'],['focus','Chăm gõ'],
+  /* used by reminders */ ['thirsty','Khát khô'],['strain','Mỏi mắt'],['stiff','Mỏi lưng']];
 const EYE='#2b2230';
 let uid=0;
 function shade(hex,t){const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,m=t<0?0:255,k=Math.abs(t);
@@ -334,6 +335,14 @@ function eye(x,y,ex,a){
     case 'surprised': return `<circle cx="${x}" cy="${y}" r="11" fill="#fff" stroke="${EYE}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="4.5" fill="${EYE}"/><circle cx="${x+1.5}" cy="${y-1.5}" r="1.3" fill="#fff"/>`;
     case 'love': return `<path d="M${x} ${y+9} C${x-14} ${y} ${x-11} ${y-12} ${x} ${y-5} C${x+11} ${y-12} ${x+14} ${y} ${x} ${y+9}Z" fill="#ff4f74" stroke="${EYE}" stroke-width="2"/><circle cx="${x-4}" cy="${y-3}" r="2" fill="#fff" opacity=".8"/>`;
     case 'cry': return base+`<path d="M${x-9} ${y+6} Q${x} ${y+12} ${x+9} ${y+6}" ${st('#9fd8ff',3)} opacity=".9"/><path d="M${x} ${y+11} Q${x-3} ${y+24} ${x+1} ${y+36}" ${st('#7cc6ff',5)} opacity=".85"/>`;
+    /* droopy, half-closed lids */
+    case 'thirsty': return `<path d="M${x-10} ${y-1} L${x+10} ${y-1}" ${s(3.4)}/><path d="M${x-8} ${y} Q${x} ${y+9} ${x+8} ${y}Z" fill="${EYE}"/><circle cx="${x+2}" cy="${y+3}" r="1.4" fill="#fff"/>`;
+    /* bloodshot and spinning: white eye, red veins, spiral pupil that turns (class "spin") */
+    case 'strain': return `<circle cx="${x}" cy="${y}" r="11.5" fill="#fff" stroke="${EYE}" stroke-width="2.6"/>`+
+      [[-1,-.2],[1,.3],[-.5,1],[.6,-1]].map(([a,b])=>`<path d="M${x+a*11} ${y+b*9} q${-a*3} ${-b*1} ${-a*5} ${-b*4} q${-a*1} ${b*2} ${-a*3} ${-b*1}" ${st('#e8463a',1.3)}/>`).join('')+
+      `<g class="spin"><path d="M${x} ${y} m-1 0 a1 1 0 1 1 2 0 a2.5 2.5 0 1 1 -5 0 a4 4 0 1 1 8 0 a5.5 5.5 0 1 1 -11 0" ${st(EYE,1.9)}/></g>`;
+    /* squeezed shut in pain */
+    case 'stiff': { const k=x<120?1:-1; return `<path d="M${x-8*k} ${y-6} L${x+6*k} ${y+1} L${x-8*k} ${y+7}" ${s(3.8)}/><path d="M${x-9*k} ${y-11} L${x+7*k} ${y-6}" ${s(3)}/>`; }
     case 'focus': return `<ellipse cx="${x}" cy="${y+3}" rx="8" ry="9" fill="${EYE}"/><ellipse cx="${x}" cy="${y+7}" rx="5.4" ry="3.6" fill="${ir}" opacity=".85"/><circle cx="${x+2.5}" cy="${y+1}" r="2.6" fill="#fff"/>`;
     default: return base;
   }
@@ -361,6 +370,11 @@ function mouth(a,ex,d){
     case 'surprised': return `<ellipse cx="${x}" cy="${y+2}" rx="6" ry="8" fill="${l}"/><ellipse cx="${x}" cy="${y+6}" rx="3.5" ry="2.5" fill="#ff8da0"/>`;
     case 'love': return S(`M${x-9} ${y-2} Q${x} ${y+8} ${x+9} ${y-2}`,l,2.8)+(a.tongueHappy?`<ellipse cx="${x}" cy="${y+7}" rx="5" ry="6" fill="#ff7f97"/>`:'');
     case 'cry': return S(`M${x-9} ${y+4} Q${x-4.5} ${y-3} ${x} ${y+2} Q${x+4.5} ${y-3} ${x+9} ${y+4}`,l,2.8);
+    /* panting, tongue hanging out */
+    case 'thirsty': return d.P(`M${x-9} ${y-2} Q${x} ${y+9} ${x+9} ${y-2} Z`,'#7a2a3a')+`<path d="M${x-4.5} ${y+1} L${x-4.5} ${y+11} Q${x} ${y+16} ${x+4.5} ${y+11} L${x+4.5} ${y+1}Z" fill="#ff7f97" stroke="${l}" stroke-width="1.8"/>`+S(`M${x} ${y+4} L${x} ${y+10}`,'#e05a75',1.2);
+    case 'strain': return S(`M${x-9} ${y+2} q3 -4 6 0 q3 4 6 0 q3 -4 6 0`,l,2.6);
+    /* gritted teeth */
+    case 'stiff': return `<rect x="${x-9}" y="${y-3}" width="18" height="8" rx="3" fill="#fff" stroke="${l}" stroke-width="2.2"/>`+S(`M${x-9} ${y+1} L${x+9} ${y+1} M${x-3} ${y-3} L${x-3} ${y+5} M${x+3} ${y-3} L${x+3} ${y+5}`,l,1.2);
     case 'focus': return S(w,l,2.6)+(a.tongue?tongue:`<ellipse cx="${x+4}" cy="${y+5}" rx="3.6" ry="4.4" fill="#ff8da0"/>`);
     default: return S(w,l,2.6)+(ex==='idle'&&a.tongue?tongue:'');
   }
@@ -374,6 +388,13 @@ function extras(ex,a){
     case 'love': return [[186,46,1],[204,70,.7],[44,52,.6]].map(([x,y,s])=>`<path transform="translate(${x} ${y}) scale(${s})" d="M0 9 C-14 0 -11 -12 0 -5 C11 -12 14 0 0 9Z" fill="#ff4f74"/>`).join('');
     case 'happy': return S('M190 40 L190 56 M182 48 L198 48 M206 66 L206 76 M201 71 L211 71 M44 44 L44 54 M39 49 L49 49','#f2b632',3);
     case 'shy': return `<path d="M184 70 Q190 82 184 86 Q178 82 184 70Z" fill="#9fd8ff" stroke="#5aa9d6" stroke-width="1.5"/>`;
+    /* sweat drops and heat waves */
+    case 'thirsty': return `<g fill="#9fd8ff" stroke="#5aa9d6" stroke-width="1.5"><path d="M182 74 Q188 86 182 90 Q176 86 182 74Z"/><path d="M52 96 Q57 106 52 110 Q47 106 52 96Z"/></g>`+
+      S('M176 34 q4 -5 0 -10 q-4 -5 0 -10 M190 40 q4 -5 0 -10 q-4 -5 0 -10 M50 46 q4 -5 0 -10 q-4 -5 0 -10','#f2a356',2.6);
+    /* dizzy stars circling above the head (class "spin") */
+    case 'strain': return `<g class="orbit">${[[96,30],[144,30],[120,18]].map(([x,y])=>`<path transform="translate(${x} ${y})" d="M0 -6 L1.8 -1.8 L6 0 L1.8 1.8 L0 6 L-1.8 1.8 L-6 0 L-1.8 -1.8Z" fill="#f2c14e" stroke="#c98a1e" stroke-width="1"/>`).join('')}</g>`;
+    /* aching back: little lightning bolts at the shoulders + sweat */
+    case 'stiff': return S('M44 150 l8 -6 l-4 -2 l8 -6 M196 150 l-8 -6 l4 -2 l-8 -6','#f2b632',3)+`<path d="M184 70 Q190 82 184 86 Q178 82 184 70Z" fill="#9fd8ff" stroke="#5aa9d6" stroke-width="1.5"/>`;
     case 'cry': return `<path d="M60 150 q4 -6 8 0 q-4 6 -8 0z M176 152 q4 -6 8 0 q-4 6 -8 0z" fill="#9fd8ff"/>`;
     default: return '';
   }

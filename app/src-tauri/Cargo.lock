@@ -1933,7 +1933,7 @@ dependencies = [
 
 [[package]]
 name = "keyzoo"
-version = "1.7.3"
+version = "1.7.4"
 dependencies = [
  "device_query",
  "serde",

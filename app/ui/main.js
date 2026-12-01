@@ -17,14 +17,17 @@ function mount(){
   els={svg,head:svg.querySelector('.headG'),fx:svg.querySelector('.fx'),face:svg.querySelector('.face')};
   for(const n in E)if(n!=='H')els[n]=svg.querySelector(`.eff[data-e="${n}"]`);
   ex='idle';measureHead();
+  if(alertKey){els.svg.classList.add('st-'+alertKey);setFace(STATE_FACE[alertKey]);}
 }
+/* one-off body animation on the svg (class removed when done) */
+function playAnim(cls,ms){els.svg.classList.remove(cls);void els.svg.getBoundingClientRect();els.svg.classList.add(cls);setTimeout(()=>els.svg&&els.svg.classList.remove(cls),ms);}
 addEventListener('resize',()=>{if(els){const t=els.head.getAttribute('transform');els.head.removeAttribute('transform');measureHead();if(t)els.head.setAttribute('transform',t);placeBubble();}});
 function setFace(e){
   if(e===ex||!els)return;
   if(e==='sleepy')say('sleep',pick(LINES.sleep));
   ex=e;els.face.innerHTML=face(cur,e,true);
 }
-function flash(e,ms){setFace(e);exUntil=Date.now()+ms;}
+function flash(e,ms){if(alertKey)return;setFace(e);exUntil=Date.now()+ms;} // a reminder on screen keeps its own face
 
 /* ---- sound: KuroCat's keyboard clicks (MIT) ---- */
 let soundOn=true,actx=null;const buf={};
@@ -396,22 +399,32 @@ const ALERT={
   soon:['🎒','Còn 5 phút tan làm!'],off:['🏃','Hết giờ làm rồi!'],
 };
 const $alert=document.getElementById('alert');let alertKey=null;
+/* face held while a reminder is waiting */
+const STATE_FACE={water:'thirsty',eyes:'strain',stand:'stiff',custom:'surprised',soon:'happy',off:'happy'};
 function remindNow(k){
   const [icon,title]=ALERT[k],work=k==='soon'||k==='off';
   document.getElementById('aicon').textContent=icon;document.getElementById('atitle').textContent=title;
   document.getElementById('amsg').textContent=k==='custom'?(rem.text||'Tới giờ rồi nè!'):fill(pick(REMIND[k]));
   document.getElementById('adone').textContent=work?'Xủi thôi! 🏃':'Xong rồi ✓';
   document.getElementById('asnooze').textContent=work?'Làm thêm chút 😢':"Nhắc lại sau 5'";
-  alertKey=k;$alert.hidden=false;$bubble.classList.remove('show');
-  ignoring=false;win.setIgnoreCursorEvents(false).catch(()=>{});
+  alertKey=null;setFace('surprised');exUntil=Infinity;
   if(soundKind!=='off')synth('chime',.6);
-  flash('surprised',1200);setTimeout(()=>flash('happy',2500),1200);
+  /* a moment of surprise, then the pet acts the reminder out until it is answered */
+  setTimeout(()=>{alertKey=k;els.svg.classList.add('st-'+k);setFace(STATE_FACE[k]);},700);
+  $alert.hidden=false;$bubble.classList.remove('show');
+  ignoring=false;win.setIgnoreCursorEvents(false).catch(()=>{});
 }
+const DONE={water:['revive',900,'Ực ực… sống lại rồi! 💧'],eyes:[null,0,'Mắt sáng trở lại rồi! ✨'],stand:['stretch',1000,'Rắc rắc… đã cái lưng! 🙆'],
+  custom:[null,0,null],soon:['runaway',1800,'Chuẩn bị xủi nè! 🎒'],off:['runaway',1800,'Về thôi về thôi! 🏃💨']};
 function closeAlert(done){
-  const k=alertKey;$alert.hidden=true;alertKey=null;
+  const k=alertKey||Object.keys(STATE_FACE).find(x=>els.svg.classList.contains('st-'+x));
+  $alert.hidden=true;alertKey=null;exUntil=0;
+  for(const x in STATE_FACE)els.svg.classList.remove('st-'+x);
   if(!done&&RKEYS.includes(k))due[k]=Date.now()+300000; // snooze 5 minutes
-  if(done){flash('love',1500);say('pet',k==='off'||k==='soon'?'Về thôi về thôi! 🏃💨':`Giỏi quá ${who()}! 💖`,{force:true,ms:2500});}
+  if(done){const [anim,ms,line]=DONE[k]||[];if(anim)playAnim(anim,ms);flash('love',1500);
+    say('pet',line||`Giỏi quá ${who()}! 💖`,{force:true,ms:2600});if(k==='water')effect('star',KMAP.Space);}
   else if(k==='off'||k==='soon'){flash('cry',1500);say('pet','Tư bản lại thắng rồi… 😢',{force:true,ms:2500});}
+  else flash('sleepy',1200);
 }
 document.getElementById('adone').addEventListener('click',()=>closeAlert(true));
 document.getElementById('asnooze').addEventListener('click',()=>closeAlert(false));
