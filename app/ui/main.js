@@ -9,8 +9,9 @@ const pick=l=>l[Math.floor(Math.random()*l.length)];
 let cur=A[3],E={},P={},els=null,ex='idle',exUntil=0,lastKey=Date.now(),lastPet=0,bs=[],wagT=0;
 
 function mount(){
-  $pet.innerHTML=art(cur,'idle',{anim:true});
+  $pet.innerHTML=art({...cur,...(me.kb&&{accent:me.kb}),...(me.collar&&{collar:me.collar}),...(me.pets[cur.id]&&{tag:me.pets[cur.id]})},'idle',{anim:true});
   const svg=$pet.querySelector('svg');
+  fitTags(svg);
   E=rig(cur);P={};
   for(const n in E)P[n]={x:E[n].home[0],y:E[n].home[1],tx:E[n].home[0],ty:E[n].home[1],lift:0,t:0};
   els={svg,head:svg.querySelector('.headG'),fx:svg.querySelector('.fx'),face:svg.querySelector('.face')};
@@ -30,7 +31,7 @@ let soundOn=true,actx=null;const buf={};
 async function loadSounds(){
   try{
     actx=new AudioContext();
-    await Promise.all(['k0','k1','k2','k3','k4','k5','k6','k7','space0','space1','enter','backspace','purr'].map(async n=>{
+    await Promise.all(['k0','k1','k2','k3','k4','k5','k6','k7','space0','space1','enter','backspace','purr','mouse_down0'].map(async n=>{
       const r=await fetch(`sounds/${n}.mp3`);buf[n]=await actx.decodeAudioData(await r.arrayBuffer());}));
   }catch(e){console.warn('sound off:',e);}
 }
@@ -41,7 +42,8 @@ function play(name,vol=.55,rate=1){
   s.buffer=buf[name];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(actx.destination);s.start();
 }
 function clickFor(code){
-  if(code==='Space')play(pick(['space0','space1']));
+  if(code==='Mouse')play('mouse_down0',.6);
+  else if(code==='Space')play(pick(['space0','space1']));
   else if(code==='Enter'||code==='NumpadEnter')play('enter',.6);
   else if(code==='Backspace')play('backspace');
   else play('k'+Math.floor(Math.random()*8),.5,.94+Math.random()*.12);
@@ -52,12 +54,30 @@ const GAP=20000,cd={};let lastSay=0;
 /* cat = category (own cooldown below); force = reply to a direct action (pet, drag, wake) */
 const CD={much:180000,long:1500000,bs:45000,enter:120000,rand:420000,sleep:0,wake:0,pet:1200,drag:4000,greet:0,time:0,
   copy:90000,paste:90000,undo:60000,save:120000,alttab:120000,shot:60000,caps:120000,idle:0,morning:0,fast:240000};
+/* ---- who the pet is talking to (menu "Tên & màu sắc…"): name, how to call them, colours ---- */
+let me={name:'',call:'bạn',kb:'',collar:'',pets:{}};
+const pn=()=>me.pets[cur.id]||cur.name; // the pet's own name, else the animal's
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const personal=()=>!!me.name||me.call!=='bạn';
+const self=()=>me.call==='anh'||me.call==='chị'?'em':'tui';
+const who=()=>me.call+(me.name?' '+me.name:'');
+const fill=l=>l.replaceAll('{ai}',who()).replaceAll('{Ai}',cap(who())).replaceAll('{tui}',self()).replaceAll('{Tui}',cap(self()));
+/* pick a line of a category, mixing in the personal ones once the user set a name or a way to be called */
+const pk=c=>pick(personal()&&MINE[c]?[...LINES[c],...MINE[c].map(fill)]:LINES[c]);
+/* rewrite the stock lines: "bạn" → how the user wants to be called (+ name the first time), "tui" → "em" for anh/chị */
+function voice(t){
+  if(!personal()||(me.name&&t.includes(me.name)))return t;
+  let first=true;
+  t=t.replace(/(?<!\p{L})([Tt])ui(?!\p{L})/gu,(m,T)=>T==='T'?cap(self()):self())
+     .replace(/(?<!\p{L})([Bb])ạn(?!\p{L})(?! thân)/gu,(m,B)=>{const w=first&&me.name?who():me.call;first=false;return B==='B'?cap(w):w;});
+  return first&&me.name&&Math.random()<.35?`${cap(who())} ơi! ${t}`:t;
+}
 function say(cat,text,{force=false,ms=3800}={}){
   const now=Date.now();
   if(now-(cd[cat]||0)<(CD[cat]??GAP))return false;
   if(!force&&now-lastSay<GAP)return false;
   cd[cat]=lastSay=now;
-  $bubble.textContent=text;placeBubble();$bubble.classList.add('show');
+  $bubble.textContent=voice(text);placeBubble();$bubble.classList.add('show');
   clearTimeout(say.t);say.t=setTimeout(()=>$bubble.classList.remove('show'),ms);
   return true;
 }
@@ -108,9 +128,10 @@ function press(code){
   for(const [n,dx] of pickOf(cur)(k)){const p=P[n];if(!p)continue;p.tx=k.cx+dx;p.ty=k.cy-1;p.lift=1;p.t=now;}
   const el=els.svg.querySelector(`.key[data-code="${k.code}"]`);
   setTimeout(()=>{ // the key bounces and clicks when the paw / beak / tail lands on it
-    clickFor(code);keyPopup(k,code);
+    clickFor(code);if(code!=='Mouse')keyPopup(k,code);
     if(el){el.classList.remove('hit');void el.getBoundingClientRect();el.classList.add('hit');}
   },cur.hoof?70:cur.peck?60:30);
+  if(code==='Mouse')return; // a click only moves the paw; moods and effects are for typing
   (cur.fx?cur.fx(k):[]).forEach(f=>effect(f,k));
   mood(code);
 }
@@ -133,7 +154,7 @@ function follow(){
 let ignoring=false;
 function hitTest([rx,ry]){
   const el=document.elementFromPoint(rx,ry);
-  const over=!!(el&&el.closest&&el.closest('#pet svg')&&el.tagName.toLowerCase()!=='svg');
+  const over=!!(el&&el.closest&&(el.closest('#setup')||el.closest('#pet svg')&&el.tagName.toLowerCase()!=='svg'));
   if(over===ignoring){ignoring=!over;win.setIgnoreCursorEvents(ignoring).catch(()=>{});}
 }
 
@@ -194,7 +215,7 @@ function mood(code){
   if(keys.length>200&&say('much',pick(LINES.much)))flash('grumpy',1500);
   else if(burst>40&&say('fast',pick(LINES.fast)))flash('surprised',1300);
   else if(now-session>25*60000&&say('long',pick(LINES.long)))flash('shy',1500);
-  else if(Math.random()<.004){const r=Math.random();say('rand',r<.4?pick(OWN[cur.id]):r<.8?pick(TREND):pick(LINES.rand));}
+  else if(Math.random()<.004){const r=Math.random();say('rand',personal()&&Math.random()<.35?fill(pick(MINE.any)):r<.4?pick(OWN[cur.id]):r<.8?pick(TREND):pick(LINES.rand));}
   lastKey=now;
 }
 setInterval(()=>{
@@ -204,7 +225,7 @@ setInterval(()=>{
   else setFace('idle');
   /* left alone for a while (but not asleep yet): say something once */
   const quiet=now-Math.max(lastKey,lastPet);
-  if(!idleSaid&&quiet>90000&&quiet<SLEEP_MS-20000&&say('idle',pick(LINES.idle)))idleSaid=true;
+  if(!idleSaid&&quiet>90000&&quiet<SLEEP_MS-20000&&say('idle',pk('idle')))idleSaid=true;
 },250);
 setInterval(()=>{if(!els||!['idle','focus'].includes(ex))return;els.svg.classList.add('blinking');setTimeout(()=>els.svg.classList.remove('blinking'),150);},3400);
 /* time-of-day lines, each at most once per day (late: once per 45 min) while someone is typing */
@@ -213,10 +234,10 @@ setInterval(()=>{
   const d=new Date(),day=d.toDateString(),h=d.getHours()+d.getMinutes()/60,wd=d.getDay(),active=Date.now()-lastKey<120000;
   const once=(key,list)=>{if(saidToday[key]===day)return;if(say('time',pick(list)))saidToday[key]=day;};
   if(!active)return;
-  if(h>=11.5&&h<12.25)once('lunch',LINES.lunch);
+  if(h>=11.5&&h<12.25)once('lunch',[pk('lunch')]);
   else if(wd===5&&h>=15)once('fri',LINES.fri);
   else if(wd===1&&h>=8&&h<10)once('mon',LINES.mon);
-  else if(h>=18.5&&Date.now()-(saidToday.lateAt||0)>45*60000&&say('time',pick(LINES.late)))saidToday.lateAt=Date.now();
+  else if(h>=18.5&&Date.now()-(saidToday.lateAt||0)>45*60000&&say('time',pk('late')))saidToday.lateAt=Date.now();
 },30000);
 
 /* ---- mouse: drag to move, click to pet, right-click for the menu ---- */
@@ -228,7 +249,7 @@ window.addEventListener('mousemove',e=>{
 window.addEventListener('mouseup',()=>{
   if(!down)return;down=null;lastPet=Date.now();
   flash(Math.random()<.5?'love':'shy',1600);
-  say('pet',Math.random()<.35?SOUND[cur.id]:pick(LINES.pet),{force:true,ms:2600});
+  say('pet',Math.random()<.35?SOUND[cur.id]:pk('pet'),{force:true,ms:2600});
   if(cur.id==='mao'||cur.id==='dan')play('purr',.5);
 });
 window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu');});
@@ -236,16 +257,56 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
 (async()=>{
   const s=await invoke('get_settings');
   soundOn=s.sound!==false;popupsOn=s.popups!==false;
+  me={name:s.name||'',call:s.call||'bạn',kb:s.kb||'',collar:s.collar||'',pets:s.pets||{}};
   cur=A.find(a=>a.id===s.animal)||A[3];
   mount();requestAnimationFrame(loop);
   loadSounds();
-  say('greet',`${SOUND[cur.id]} Tui là ${cur.name} nè, gõ phụ bạn nha!`,{force:true,ms:4500});
+  say('greet',me.name?`Chào ${who()}! ${SOUND[cur.id]} ${cap(self())} là ${pn()} nè, hôm nay ${self()} gõ phụ ${me.call} nha!`
+                     :`${SOUND[cur.id]} Tui là ${pn()} nè, gõ phụ bạn nha!`,{force:true,ms:4500});
+  if(!s.asked)openSetup();
+  await listen('profile',openSetup);
   await listen('key',e=>press(e.payload));
+  await listen('click',()=>press('Mouse'));
   await listen('cursor',e=>{mouse=e.payload;hitTest(mouse);});
   await listen('sound',e=>{soundOn=!!e.payload;});
   await listen('popups',e=>{popupsOn=!!e.payload;});
   await listen('animal',e=>{
     cur=A.find(a=>a.id===e.payload)||cur;mount();flash('happy',1200);
-    say('greet',`${SOUND[cur.id]} ${cur.name} tới rồi đây!`,{force:true,ms:3500});
+    say('greet',`${SOUND[cur.id]} ${pn()} tới rồi đây!`,{force:true,ms:3500});
   });
 })();
+
+/* ---- settings card: name, how to be called, keyboard + collar colour (previewed live) ---- */
+const CALLS=['anh','chị','em','bạn'];
+const KB=['','#f2a356','#e8463a','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#5e5868'];
+const COLLAR=['','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#3a3550','#ffffff'];
+const $setup=document.getElementById('setup'),$nm=document.getElementById('nm'),$pn=document.getElementById('pn');
+let draft=null,saved=null;
+function chips(id,list,key,label){
+  document.getElementById(id).innerHTML=list.map(v=>`<button type="button" data-k="${key}" data-v="${v}" aria-pressed="${draft[key]===v}"`+
+    (label?`>${cap(v)}</button>`:` title="${v||'Theo con vật'}" style="--c:${v||'transparent'}" class="${v?'':'auto'}"></button>`)).join('');
+}
+function paintSetup(){chips('call',CALLS,'call',true);chips('kb',KB,'kb');chips('collar',COLLAR,'collar');}
+function openSetup(){
+  if(!$setup.hidden)return;
+  saved={...me,pets:{...me.pets}};draft={...me};$nm.value=me.name;$pn.value=me.pets[cur.id]||'';$pn.placeholder=cur.name;paintSetup();
+  $setup.hidden=false;$bubble.classList.remove('show');
+  ignoring=false;win.setIgnoreCursorEvents(false).catch(()=>{});
+  win.setFocus().catch(()=>{});setTimeout(()=>$nm.focus(),60);
+}
+$setup.addEventListener('click',e=>{
+  const b=e.target.closest('[data-k]');if(!b)return;
+  draft[b.dataset.k]=b.dataset.v;paintSetup();
+  if(b.dataset.k!=='call'){me.kb=draft.kb;me.collar=draft.collar;mount();}
+});
+async function closeSetup(keep){
+  me=keep?{...draft,name:$nm.value.trim().slice(0,20),pets:{...me.pets,[cur.id]:$pn.value.trim().slice(0,12)}}:saved;
+  $setup.hidden=true;mount();
+  await invoke('save_profile',{name:me.name,call:me.call,kb:me.kb,collar:me.collar,animal:cur.id,pet:me.pets[cur.id]||''});
+  if(keep)say('greet',me.name?`${pn()} nhớ rồi nha, ${who()}! 💖`:`${pn()} lưu rồi nha!`,{force:true,ms:3500});
+}
+/* live preview of the name tag while typing */
+$pn.addEventListener('input',()=>{me.pets={...me.pets,[cur.id]:$pn.value.trim().slice(0,12)};mount();});
+$setup.addEventListener('submit',e=>{e.preventDefault();closeSetup(true);});
+document.getElementById('skip').addEventListener('click',()=>closeSetup(false));
+

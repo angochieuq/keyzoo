@@ -3,7 +3,8 @@
 
 /* tiếng kêu riêng của từng con */
 const SOUND={ty:'Chít chíttttt~',suu:'Nghé ọọọọ~',dan:'Grừuuuuu~',mao:'Meowwwwww~',thin:'Gràoooooo~',ty2:'Xìiiiiiii~',
-  ngo:'Hí híiiiii~',mui:'Be beeeeee~',than:'Uki ukiiii~',dau:'Ò ó oooooo~',tuat:'Gâu gâuuuuu~',hoi:'Ụt ịttttttt~'};
+  ngo:'Hí híiiiii~',mui:'Be beeeeee~',than:'Uki ukiiii~',dau:'Ò ó oooooo~',tuat:'Gâu gâuuuuu~',hoi:'Ụt ịttttttt~',
+  panda:'Ưm ưmmmmm~',capy:'Chilllll~'};
 
 /* câu riêng theo tính cách từng con (nói ngẫu nhiên lúc đang gõ) */
 const OWN={
@@ -31,6 +32,24 @@ const OWN={
         'Vẫy đuôi muốn rụng luôn rồi nè!','Ném banh đi, tui bắt cho!','Gâu gâu! Có người lạ nhìn màn hình kìa!'],
   hoi:['Đói rồi, cho ăn rồi gõ tiếp!','Gõ từ từ thôi, tui còn ngủ trưa!','Ụt ịt… làm ít thôi, ăn nhiều vô!',
        'Ăn no rồi mới có sức gõ chứ!','Tui béo vì stress đó, không phải vì ăn!','Ụt… cho tui miếng trà sữa đi!'],
+  panda:['Quầng mắt này là do thức khuya gõ phím đó!','Cho tui miếng trúc rồi gõ tiếp!','Tui đen trắng rõ ràng, không như deadline!',
+         'Mệt quá, cho tui lăn một vòng đã…','Tui là quốc bảo đó, gõ nhẹ tay thôi!','Ăn trúc, ngủ, gõ phím. Đời vậy là đủ!'],
+  capy:['Bình tĩnh… deadline rồi cũng qua thôi.','Tui chơi được với tất cả, trừ deadline.','Sếp la thì cứ gật gù, chill thôi~',
+        'Trái quýt trên đầu là bùa bình an đó!','Ngâm nước ấm xíu rồi gõ tiếp nha~','Gõ nhanh làm chi, đời còn dài mà…'],
+};
+
+/* câu dành riêng cho người dùng đã đặt tên / cách gọi (menu "Tên & màu sắc…").
+   {ai} = cách gọi + tên (vd "chị Lan"), {Ai} = viết hoa đầu câu, {tui}/{Tui} = thú cưng tự xưng ("em" nếu gọi anh/chị, còn lại "tui") */
+const MINE={
+  any:['{Ai} đỉnh nhất công ty luôn á!','{Ai} gõ mệt chưa? {Tui} đấm lưng cho nè~','{Ai} uống nước đi, {tui} nhắc nè!',
+       'Hôm nay {ai} cười nhiều lên nha!','{Tui} canh bàn phím, {ai} cứ yên tâm làm!','{Ai} giỏi quá trời, {tui} nể ghê!',
+       'Ai làm {ai} buồn là {tui} cắn đó!','{Ai} nghỉ mắt xíu đi, nhìn {tui} nè~','{Tui} thương {ai} nhất nhà!',
+       'Làm xong việc rồi {ai} đi trà sữa nha!','Có {ai} là {tui} vui cả ngày!','Lương về nhớ mua bánh cho {tui} nha {ai}!',
+       '{Ai} gõ phím cũng duyên nữa!','{Tui} là thú cưng độc quyền của {ai} đó!','{Ai} làm vừa thôi, còn giữ sức khỏe nữa!'],
+  pet:['Hihi, {ai} xoa đầu {tui} nè~','{Ai} cưng {tui} nhất đúng hông?','Xoa nữa đi {ai}, {tui} thích lắm!','{Tui} ngại quá {ai} ơi~'],
+  idle:['{Ai} đi đâu rồi? {Tui} nhớ quá…','{Ai} ơi, về gõ với {tui} đi mà~'],
+  lunch:['{Ai} ơi, tới giờ ăn trưa rồi, đừng bỏ bữa nha!'],
+  late:['Trễ rồi {ai} ơi, về nhà nghỉ ngơi đi mà!'],
 };
 
 const LINES={

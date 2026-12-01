@@ -16,8 +16,8 @@ const mirror=g=>`<g transform="translate(240 0) scale(-1 1)">${g}</g>`;
 const both=g=>g+mirror(g);
 const BIG=['Enter','Space','Backspace'];
 
-/* ---- 65% keyboard (16u wide, 5 rows), drawn foreshortened, scene coords ---- */
-const U=16,KX=22,KY=200,YS=.62;
+/* ---- 65% keyboard (16u wide, 5 rows) + a mouse on its right, drawn foreshortened, scene coords ---- */
+const U=16,KX=14,KY=200,YS=.62;
 const L1=s=>[...s].map(c=>[/\d/.test(c)?'Digit'+c:'Key'+c,c,1,'a']);
 const ROWS=[
  [['Escape','Esc',1,'x'],...L1('1234567890'),['Minus','-',1,'a'],['Equal','=',1,'a'],['Backspace','⌫',2,'m'],['Delete','Del',1,'m']],
@@ -29,6 +29,8 @@ const ROWS=[
 const KEYS=[],KMAP={};
 ROWS.forEach((row,r)=>{let c=0;row.forEach(([code,label,w,t])=>{const k={code,label,t,x:KX+c*U+.8,y:KY+r*U*YS+.6,w:w*U-1.6,h:U*YS-1.2};k.cx=k.x+k.w/2;k.cy=k.y+k.h/2;KEYS.push(k);KMAP[code]=k;c+=w;});});
 KMAP.MetaRight=KMAP.MetaLeft;KMAP.NumpadEnter=KMAP.Enter;
+/* the mouse is a pseudo-key, so every rig (paw, beak, tail) can click it the same way */
+const MOUSE={code:'Mouse',label:'',t:'x',cx:287,cy:222};KMAP.Mouse=MOUSE;
 const LETTERS=KEYS.filter(k=>k.t==='a');
 function keyboard(a,down){
   const acc=a.accent,cols={a:['#e3dccc','#fffaf0','#5e5868'],m:['#cdc5b6','#ece5d8','#5e5868'],x:[shade(acc,-.28),acc,'#ffffff']};
@@ -42,6 +44,12 @@ function keyboard(a,down){
     s+=`<g class="key${down&&down.includes(k.code)?' down':''}" data-code="${k.code}"><rect x="${k.x}" y="${k.y}" width="${k.w}" height="${k.h}" rx="2.2" fill="${b}"/><g class="top"><rect x="${k.x+1.4}" y="${k.y+.2}" width="${k.w-2.8}" height="${k.h-2.6}" rx="1.8" fill="${t}"/>`+
       (k.label?`<text x="${one?k.cx:k.x+2.6}" y="${k.y+5.4}" font-size="${k.label.length>2?3.6:4.4}" font-family="Segoe UI,system-ui,sans-serif" font-weight="600" fill="${ink}" ${one?'text-anchor="middle"':''}>${k.label}</text>`:'')+
       (k.code==='KeyF'||k.code==='KeyJ'?`<rect x="${k.cx-2}" y="${k.y+k.h-4.4}" width="4" height=".9" rx=".45" fill="${ink}" opacity=".6"/>`:'')+`</g></g>`;}
+  const m=MOUSE;
+  s+=S(`M${KX+w-12} ${KY-6} C${KX+w-8} ${KY-18} ${m.cx} ${KY-14} ${m.cx} ${m.cy-12}`,'#24202f',1.6)+
+    `<ellipse cx="${m.cx}" cy="${m.cy+12}" rx="11" ry="3" fill="#000" opacity=".15"/>`+
+    `<g class="key" data-code="Mouse"><g class="top"><ellipse cx="${m.cx}" cy="${m.cy}" rx="10" ry="13" fill="#ece5d8" stroke="#24202f" stroke-width="2"/>`+
+    `<path d="M${m.cx-9.6} ${m.cy-3} Q${m.cx} ${m.cy-1} ${m.cx+9.6} ${m.cy-3} M${m.cx} ${m.cy-12.8} L${m.cx} ${m.cy-2}" ${st('#5e5868',1.2)}/>`+
+    `<rect x="${m.cx-1.6}" y="${m.cy-10}" width="3.2" height="5" rx="1.6" fill="${acc}"/></g></g>`;
   return s+'</g>';
 }
 
@@ -138,7 +146,7 @@ const A=[
   tail:(a,d)=>d.T('M166 200 C200 200 222 186 222 162','#5a3420',12)+S('M204 196 Q214 186 216 172','#7a4a30',2),
   ears:(a,d)=>d.P('M150 60 C176 62 196 92 192 130 C184 150 176 160 168 166 C176 140 176 110 160 84Z','#5a3420')+S('M166 80 Q180 100 180 130 M160 92 Q172 112 172 140','#7a4a30',2)+both(d.P('M76 66 C64 44 66 28 76 18 C90 32 98 46 98 60Z',a.fur)+d.P('M80 58 C73 44 74 34 78 28 C86 38 90 46 91 56Z','#f2b9a8',false)),
   front:(a,d)=>d.P('M98 52 C104 68 114 74 118 86 C124 72 136 66 146 56 C130 44 110 44 98 52Z','#5a3420')+S('M110 54 Q114 64 118 76 M128 52 Q130 62 126 72','#7a4a30',2)+d.E(120,136,34,24,a.fur2)+d.E(108,133,3.5,5,a.line,false)+d.E(132,133,3.5,5,a.line,false)+d.C(120,72,4,'#fff6ea',false)},
- {id:'mui',chi:'Mùi',name:'Dê',fur:'#f7f0e2',fur2:'#ffffff',line:'#75664f',accent:'#c8ad80',hoof:'#8f7c5e',head:[106,64,56],eyeY:104,mouthY:132,iris:'#6a5a3a',
+ {id:'mui',chi:'Mùi',name:'Dê',tagDX:26,fur:'#f7f0e2',fur2:'#ffffff',line:'#75664f',accent:'#c8ad80',hoof:'#8f7c5e',head:[106,64,56],eyeY:104,mouthY:132,iris:'#6a5a3a',
   lift:14,speed:.4,
   how:'Gõ bằng móng guốc',howLong:'Gõ bằng hai móng guốc nhỏ, lanh lẹ. Gặp Enter hay Space thì gõ mạnh một cái, hiện ngôi sao.',
   fx:k=>k.code==='Enter'||k.code==='Space'?['star']:[],
@@ -178,6 +186,27 @@ const A=[
   tail:(a,d)=>d.T('M168 192 C186 186 194 196 186 202 C178 208 172 196 184 190 C192 186 200 190 202 196',a.fur,5),
   ears:(a,d)=>both(d.P('M66 74 L64 38 L102 58 Z',a.fur)+d.P('M72 65 L71 47 L92 59Z',a.fur2,false)),
   front:(a,d)=>d.E(120,128,22,15,a.fur2)+d.E(120,122,13,4,shade(a.fur2,.3),false)+d.E(113,128,3.5,5.5,a.line,false)+d.E(127,128,3.5,5.5,a.line,false)+S('M100 58 Q104 52 108 56 M112 54 Q116 48 120 52',shade(a.fur,-.2),2)},
+ /* ---- extra pets (not zodiac) ---- */
+ {id:'panda',chi:'Gấu trúc',name:'Gấu trúc',fur:'#ffffff',fur2:'#ffffff',line:'#1b1a6b',accent:'#66c845',limb:'#5f6082',head:[106,72,56],eyeY:106,eyeDX:30,mouthY:132,blush:[128,50],iris:'#8a8ac0',
+  speed:.3,lift:10,hold:1000,
+  how:'Vỗ bằng tay mũm mĩm',howLong:'Hai tay xám mũm mĩm vỗ phím thong thả như đang nhai trúc. Gặp Enter thì hiện ngôi sao.',
+  fx:k=>k.code==='Enter'?['star']:[],
+  note:'Gấu trúc mặt tròn dẹt, quầng mắt và tai xám tím, viền xanh đậm, cài lá trúc trên tai (theo ảnh mẫu).',
+  tail:(a,d)=>d.C(176,200,10,a.limb),
+  ears:(a,d)=>both(d.C(70,58,22,a.limb)+S('M54 60 C54 46 66 40 78 42',shade(a.limb,.35),5))+d.P('M172 34 C182 20 200 18 208 24 C200 34 186 38 172 34Z','#66c845')+d.P('M176 40 C178 26 188 14 198 12 C196 24 188 34 176 40Z','#44a321')+S('M172 34 Q190 28 204 25',a.line,1.6),
+  detail:(a,d)=>both(d.E(84,186,21,17,a.limb,false))+d.E(120,226,40,14,'#dfe3f3',false),
+  /* lavender shade along the bottom of the face, like the reference */
+  pattern:(a,d)=>d.E(120,172,90,26,'#dfe3f3',false),
+  front:(a,d)=>both(`<path d="M76 102 C80 92 92 88 102 92 C112 96 112 112 106 122 C98 132 80 130 74 120 C70 114 72 108 76 102Z" fill="${a.limb}"/>`)+d.P('M111 120 Q120 115 129 120 Q127 127 120 128 Q113 127 111 120Z',a.line,false)+`<ellipse cx="119" cy="120" rx="3.2" ry="1.6" fill="#9a9ad0"/>`},
+ {id:'capy',chi:'Capybara',name:'Capybara',fur:'#b98552',fur2:'#d9ae7e',line:'#5a3a1e',accent:'#f29a2e',head:[106,76,50],eyeY:96,eyeDX:34,mouthY:146,blush:[124,54],iris:'#6a4316',
+  speed:.22,lift:8,hold:1300,
+  how:'Gõ chill chill',howLong:'Gõ chậm rãi, mặt tỉnh bơ, trên đầu đội trái quýt. Deadline tới cũng chill.',
+  note:'Chuột lang nước, mõm to vuông, tai nhỏ tròn, đội trái quýt trên đầu.',
+  tail:()=>'',
+  ears:(a,d)=>both(d.E(66,66,9,8,shade(a.fur,-.25))+d.E(66,67,4.5,4,'#7a4a2a',false)),
+  pattern:(a,d)=>S('M84 66 l4 6 M96 58 l3 6 M146 58 l-3 6 M158 66 l-4 6 M60 112 l6 2 M180 112 l-6 2',shade(a.fur,-.18),2),
+  front:(a,d)=>d.P('M80 128 C80 110 98 106 120 106 C142 106 160 110 160 128 C160 150 144 160 120 160 C96 160 80 150 80 128Z',a.fur2)+d.E(106,121,5,3,a.line,false)+d.E(134,121,5,3,a.line,false)+
+    d.C(120,44,15,'#f29a2e')+`<circle cx="114" cy="39" r="4" fill="#fff" opacity=".55"/>`+S('M120 30 L119 35',a.line,2.4)+d.P('M120 31 C124 21 136 19 141 23 C135 31 127 33 120 31Z','#6fb34f')},
 ];
 
 function rig(a){
@@ -191,12 +220,12 @@ const pickOf=a=>a.pick||(k=>[[side(k),0]]);
 
 function pawShape(a){
   if(a.wings) return `<ellipse rx="15" ry="9.5" fill="${a.fur}" stroke="${a.line}" stroke-width="3"/>`+S('M-9 -2 L-4 6 M-2 -4 L3 6 M5 -3 L9 4',shade(a.fur,-.3),1.8);
-  let s=`<ellipse rx="13" ry="9.5" fill="${a.fur}" stroke="${a.line}" stroke-width="3"/>`;
+  let s=`<ellipse rx="13" ry="9.5" fill="${a.limb||a.fur}" stroke="${a.line}" stroke-width="3"/>`;
   if(a.hoof) return s+`<path d="M-12 1 Q0 14 12 1 Q6 8 0 8 Q-6 8 -12 1Z" fill="${a.hoof}"/>`+S('M0 3 L0 9',a.line,1.8);
   if(a.claw) return s+[-6,0,6].map(x=>`<path d="M${x-2} 6 L${x} 11 L${x+2} 6Z" fill="#fff" stroke="${a.line}" stroke-width="1.2"/>`).join('');
   return s+[[-6,-1.5],[0,-3.4],[6,-1.5]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.2" fill="#f4a6b8"/>`).join('')+`<ellipse cx="0" cy="3.2" rx="4.6" ry="3" fill="#f4a6b8"/>`;
 }
-function armSvg(a,s,p){const d=armD(s,p);return `<g class="eff" data-e="${s}"><path class="ao" d="${d}" ${st(a.line,23)}/><path class="af" d="${d}" ${st(a.fur,17)}/><g class="pw" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})">${pawShape(a)}</g></g>`;}
+function armSvg(a,s,p){const d=armD(s,p);return `<g class="eff" data-e="${s}"><path class="ao" d="${d}" ${st(a.line,23)}/><path class="af" d="${d}" ${st(a.limb||a.fur,17)}/><g class="pw" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})">${pawShape(a)}</g></g>`;}
 function tailSvg(a,e,p){
   if(e.taper){const t=tube(taperPts(e,p));return `<g class="eff" data-e="T"><path class="tf" d="${t.fill}" fill="${a.fur}"/><path class="te" d="${t.edge}" ${st(a.line,3)}/></g>`;}
   const d=tailD(e.base,p);return `<g class="eff" data-e="T"><path class="ao" d="${d}" ${st(a.line,e.w+5)}/><path class="af" d="${d}" ${st(a.fur,e.w)}/></g>`;}
@@ -260,13 +289,24 @@ function fluff(a,outlineOnly){
 function collar(a){
   if(a.noCollar) return '';
   const [hy,hrx,hry]=a.head,y=hy+hry-6;
-  return collarBand(a,[120-hrx*.6,y],[120,y+20],[120+hrx*.6,y],[120,y+17]);
+  /* a name tag can hang off-centre (tagDX) when something covers the middle, e.g. the goat's beard; it stays on the band */
+  const tx=a.tag&&a.tagDX?120+a.tagDX:120,t=(tx-120+hrx*.6)/(hrx*1.2);
+  return collarBand(a,[120-hrx*.6,y],[120,y+20],[120+hrx*.6,y],[tx,y+40*t*(1-t)+7]);
 }
 /* red band A→(ctrl C)→B with a gold coin (square hole) at K */
 function collarBand(a,A,C,B,K){
   const p=`M${A[0].toFixed(1)} ${A[1].toFixed(1)} Q${C[0].toFixed(1)} ${C[1].toFixed(1)} ${B[0].toFixed(1)} ${B[1].toFixed(1)}`,[x,y]=K;
-  return S(p,a.line,8)+S(p,'#d63a30',4.5)+
-    `<circle cx="${x}" cy="${y}" r="8" fill="#f2c14e" stroke="${a.line}" stroke-width="2.4"/><rect x="${x-2.4}" y="${y-2.4}" width="4.8" height="4.8" fill="${shade('#f2c14e',-.45)}"/><circle cx="${x-3.5}" cy="${y-3.5}" r="1.6" fill="#fff" opacity=".8"/>`;
+  return S(p,a.line,8)+S(p,a.collar||'#d63a30',4.5)+(a.tag?nameTag(a,K,a.tag):
+    `<circle cx="${x}" cy="${y}" r="8" fill="#f2c14e" stroke="${a.line}" stroke-width="2.4"/><rect x="${x-2.4}" y="${y-2.4}" width="4.8" height="4.8" fill="${shade('#f2c14e',-.45)}"/><circle cx="${x-3.5}" cy="${y-3.5}" r="1.6" fill="#fff" opacity=".8"/>`);
+}
+const xml=t=>t.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+/* gold name tag in place of the coin: widens with the name up to TAG_W, then the font shrinks so the text stays inside */
+const TAG_W=58,TAG_FS=7.6,EM=.62; // EM: average glyph width of bold Segoe UI, in em (checked against getBBox)
+function nameTag(a,[x,y],name){
+  const n=[...name].length,fs=Math.min(TAG_FS,(TAG_W-10)/(n*EM)),w=Math.max(22,n*fs*EM+10);
+  return `<circle cx="${x}" cy="${y-4.5}" r="2.6" fill="none" stroke="${a.line}" stroke-width="1.6"/>`+
+    `<rect x="${(x-w/2).toFixed(1)}" y="${y-2.5}" width="${w.toFixed(1)}" height="13" rx="5" fill="#f2c14e" stroke="${a.line}" stroke-width="2"/>`+
+    `<text class="tag" x="${x}" y="${(y+4+fs*.36).toFixed(1)}" font-size="${fs.toFixed(2)}" font-family="Segoe UI,system-ui,sans-serif" font-weight="800" fill="${a.line}" text-anchor="middle">${xml(name)}</text>`;
 }
 /* pose: {L:[x,y], R:[x,y], H:[x,y], T:[x,y]} in scene coords; missing = home */
 function focusPose(a){
@@ -303,6 +343,15 @@ function art(a,ex,opt={}){
   </g></g></g>
   <g class="fx"></g>
 </svg>`;
+}
+/* the tag width above is an estimate: once drawn, shrink any name whose real width is over the tag (needs the svg in the page) */
+function fitTags(root){
+  for(const t of root.querySelectorAll('text.tag')){
+    const r=t.previousElementSibling,max=r.getBBox().width-8,len=t.getComputedTextLength();
+    if(len<=max)continue;
+    const fs=+t.getAttribute('font-size')*max/len;
+    t.setAttribute('font-size',fs.toFixed(2));t.setAttribute('y',(+r.getAttribute('y')+6.5+fs*.36).toFixed(1));
+  }
 }
 /* blush + eyes + mouth + extras for one expression; swapped alone when only the expression changes */
 function face(a,ex,anim){

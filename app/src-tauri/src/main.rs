@@ -1,11 +1,11 @@
-// 12 Con Giáp: transparent always-on-top desktop pet that types along with the user.
+// KeyZoo: transparent always-on-top desktop pet that types along with the user.
 // The Rust side owns the window, the tray/right-click menu, saved settings and the global
 // keyboard hook. Key presses are forwarded to the page only as a key *position* code
 // (e.g. "KeyA", "Enter"); nothing typed is stored or sent anywhere.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::{Deserialize, Serialize};
-use std::{fs, path::PathBuf, sync::Mutex};
+use std::{collections::HashMap, fs, path::PathBuf, sync::Mutex};
 use tauri::{
     menu::{CheckMenuItem, CheckMenuItemBuilder, Menu, MenuBuilder, MenuItem, MenuItemBuilder, SubmenuBuilder},
     tray::TrayIconBuilder,
@@ -13,7 +13,7 @@ use tauri::{
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
-const ANIMALS: [(&str, &str); 12] = [
+const ANIMALS: &[(&str, &str)] = &[
     ("ty", "Tý – Chuột"),
     ("suu", "Sửu – Trâu"),
     ("dan", "Dần – Hổ"),
@@ -26,7 +26,13 @@ const ANIMALS: [(&str, &str); 12] = [
     ("dau", "Dậu – Gà"),
     ("tuat", "Tuất – Chó"),
     ("hoi", "Hợi – Lợn"),
+    // not zodiac: shown after a separator
+    ("panda", "Gấu trúc"),
+    ("capy", "Capybara"),
 ];
+const ZODIAC: usize = 12;
+/// how the pet may call the user
+const CALLS: [&str; 4] = ["anh", "chị", "em", "bạn"];
 const SIZES: [(&str, &str, f64); 3] = [("s", "Nhỏ", 0.7), ("m", "Vừa", 1.0), ("l", "Lớn", 1.35)];
 const BASE_W: f64 = 300.0;
 const BASE_H: f64 = 360.0; // 272 for the pet + room above it for the speech bubble
@@ -42,10 +48,33 @@ struct Settings {
     sound: bool,
     /// float each pressed key's label above the keyboard
     popups: bool,
+    /// the user's name and how the pet calls them (anh / chị / em / bạn)
+    name: String,
+    call: String,
+    /// keyboard accent and collar colours, "#rrggbb" or "" for the animal's own
+    kb: String,
+    collar: String,
+    /// pet name per animal id, shown on the collar tag
+    pets: HashMap<String, String>,
+    /// the "get to know you" card was shown once
+    asked: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
-        Self { animal: "mao".into(), size: "m".into(), on_top: true, pos: None, sound: true, popups: true }
+        Self {
+            animal: "mao".into(),
+            size: "m".into(),
+            on_top: true,
+            pos: None,
+            sound: true,
+            popups: true,
+            name: String::new(),
+            call: "bạn".into(),
+            kb: String::new(),
+            collar: String::new(),
+            pets: HashMap::new(),
+            asked: false,
+        }
     }
 }
 
@@ -78,6 +107,35 @@ impl AppState {
 #[tauri::command]
 fn get_settings(state: State<AppState>) -> Settings {
     state.settings.lock().unwrap().clone()
+}
+
+/// save the settings card; values come from the page, so they are checked before use
+#[tauri::command]
+fn save_profile(name: String, call: String, kb: String, collar: String, animal: String, pet: String, state: State<AppState>) {
+    let colour = |c: &str| c.is_empty() || (c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|h| h.is_ascii_hexdigit()));
+    let clip = |t: &str, n: usize| t.trim().chars().take(n).collect::<String>();
+    let mut s = state.settings.lock().unwrap();
+    s.name = clip(&name, 20);
+    if CALLS.contains(&call.as_str()) {
+        s.call = call;
+    }
+    if colour(&kb) {
+        s.kb = kb;
+    }
+    if colour(&collar) {
+        s.collar = collar;
+    }
+    if ANIMALS.iter().any(|a| a.0 == animal) {
+        let pet = clip(&pet, 12);
+        if pet.is_empty() {
+            s.pets.remove(&animal);
+        } else {
+            s.pets.insert(animal, pet);
+        }
+    }
+    s.asked = true;
+    drop(s);
+    state.save();
 }
 
 #[tauri::command]
@@ -127,8 +185,11 @@ fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<M
         .iter()
         .map(|(id, name, _)| CheckMenuItemBuilder::with_id(format!("s:{id}"), *name).checked(*id == s.size).build(app))
         .collect::<Result<_, _>>()?;
-    let mut animal_menu = SubmenuBuilder::new(app, "Chọn con giáp");
-    for i in &animals {
+    let mut animal_menu = SubmenuBuilder::new(app, "Chọn con vật");
+    for (n, i) in animals.iter().enumerate() {
+        if n == ZODIAC {
+            animal_menu = animal_menu.separator();
+        }
         animal_menu = animal_menu.item(i);
     }
     let mut size_menu = SubmenuBuilder::new(app, "Kích thước");
@@ -139,11 +200,13 @@ fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<M
     let auto = CheckMenuItemBuilder::with_id("auto", "Mở cùng Windows").checked(autostart).build(app)?;
     let sound = CheckMenuItemBuilder::with_id("sound", "Tiếng gõ phím").checked(s.sound).build(app)?;
     let popups = CheckMenuItemBuilder::with_id("popups", "Hiện chữ khi gõ").checked(s.popups).build(app)?;
+    let profile = MenuItemBuilder::with_id("profile", "Tên & màu sắc…").build(app)?;
     let show = MenuItemBuilder::with_id("toggle", "Ẩn thú cưng").build(app)?;
     let quit = MenuItemBuilder::with_id("quit", "Thoát").build(app)?;
     let menu = MenuBuilder::new(app)
         .item(&animal_menu.build()?)
         .item(&size_menu.build()?)
+        .item(&profile)
         .separator()
         .item(&sound)
         .item(&popups)
@@ -164,8 +227,8 @@ fn on_menu(app: &AppHandle, id: &str) {
 
     if let Some(a) = id.strip_prefix("a:") {
         st.settings.lock().unwrap().animal = a.to_string();
-        for (i, item) in p.animals.iter().enumerate() {
-            let _ = item.set_checked(ANIMALS[i].0 == a);
+        for (item, (id, _)) in p.animals.iter().zip(ANIMALS) {
+            let _ = item.set_checked(*id == a);
         }
         let _ = win.emit("animal", a);
         let _ = win.show();
@@ -200,6 +263,11 @@ fn on_menu(app: &AppHandle, id: &str) {
                 let on = al.is_enabled().unwrap_or(false);
                 let _ = if on { al.disable() } else { al.enable() };
                 let _ = p.auto.set_checked(al.is_enabled().unwrap_or(!on));
+            }
+            "profile" => {
+                let _ = win.show();
+                let _ = win.set_focus();
+                let _ = win.emit("profile", ());
             }
             "toggle" => {
                 let visible = win.is_visible().unwrap_or(true);
@@ -273,7 +341,8 @@ fn vk_code(vk: u32) -> Option<String> {
     Some(s.to_string())
 }
 
-/// Low-level keyboard hook. Only real key presses count: keys injected by software
+/// Low-level keyboard + mouse hooks. Mouse: only button presses are forwarded ("click").
+/// Keyboard: only real key presses count: keys injected by software
 /// (UniKey/EVKey rewriting Vietnamese text with Backspace + Unicode packets, macros,
 /// on-screen keyboards) are skipped, and holding a key down counts once.
 #[cfg(windows)]
@@ -283,8 +352,9 @@ mod key_hook {
     use tauri::{AppHandle, Emitter};
     use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, GetMessageW, SetWindowsHookExW, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL,
-        WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
+        CallNextHookEx, GetMessageW, SetWindowsHookExW, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLMHF_INJECTED, MSG,
+        MSLLHOOKSTRUCT, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
+        WM_SYSKEYUP,
     };
 
     static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -310,6 +380,19 @@ mod key_hook {
         CallNextHookEx(std::ptr::null_mut(), code, w, l)
     }
 
+    unsafe extern "system" fn on_mouse(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+        let msg = w as u32;
+        if code >= 0 && (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {
+            let m = &*(l as *const MSLLHOOKSTRUCT);
+            if m.flags & LLMHF_INJECTED == 0 {
+                if let Some(app) = APP.get() {
+                    let _ = app.emit("click", ());
+                }
+            }
+        }
+        CallNextHookEx(std::ptr::null_mut(), code, w, l)
+    }
+
     pub fn start(app: AppHandle) {
         let _ = APP.set(app);
         // the hook lives on its own thread, which must pump messages for Windows to call it
@@ -317,10 +400,25 @@ mod key_hook {
             if SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), std::ptr::null_mut(), 0).is_null() {
                 return;
             }
+            SetWindowsHookExW(WH_MOUSE_LL, Some(on_mouse), std::ptr::null_mut(), 0);
             let mut msg: MSG = std::mem::zeroed();
             while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {}
         });
     }
+}
+
+/// Versions before KeyZoo started at login under the name "12 Con Giap". Remove that entry so the old
+/// exe does not start next to this one; returns true if it was there (then autostart moves to KeyZoo).
+#[cfg(windows)]
+fn drop_legacy_autostart() -> bool {
+    use windows_sys::Win32::System::Registry::{RegDeleteKeyValueW, HKEY_CURRENT_USER};
+    let w = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let (key, name) = (w("Software\\Microsoft\\Windows\\CurrentVersion\\Run"), w("12 Con Giap"));
+    unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr()) == 0 }
+}
+#[cfg(not(windows))]
+fn drop_legacy_autostart() -> bool {
+    false
 }
 
 fn main() {
@@ -331,7 +429,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![get_settings, show_menu])
+        .invoke_handler(tauri::generate_handler![get_settings, show_menu, save_profile])
         .on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()))
         .on_window_event(|win, ev| {
             // save on every move so the spot survives shutdowns and crashes
@@ -352,7 +450,7 @@ fn main() {
                 .and_then(|t| serde_json::from_str(&t).ok())
                 .unwrap_or_default();
 
-            if first_run {
+            if drop_legacy_autostart() || first_run {
                 let _ = app.autolaunch().enable();
             }
             let autostart = app.autolaunch().is_enabled().unwrap_or(false);
@@ -360,7 +458,7 @@ fn main() {
 
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().cloned().expect("app icon"))
-                .tooltip("12 Con Giáp")
+                .tooltip("KeyZoo")
                 .menu(&parts.menu)
                 .build(app)?;
 
@@ -399,5 +497,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running 12 Con Giap");
+        .expect("error while running KeyZoo");
 }

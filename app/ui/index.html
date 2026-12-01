@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>12 Con Giáp</title>
+<title>KeyZoo</title>
 <style>
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:default}
 /* the pet sits at the bottom; the strip above it is for the speech bubble */
@@ -18,6 +18,24 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
 #bubble::before,#bubble::after{content:"";position:absolute;top:100%;width:0;height:0;border-style:solid;border-color:transparent;border-bottom:0}
 #bubble::before{left:calc(var(--tx,50%) - 9px);border-width:10px 9px 0;border-top-color:#3a2b33}
 #bubble::after{left:calc(var(--tx,50%) - 6.5px);margin-top:-2px;border-width:7.5px 6.5px 0;border-top-color:#fff}
+/* settings card (sized in vw so it scales with the pet size) */
+#setup{position:absolute;z-index:3;left:2vw;right:2vw;top:2vw;box-sizing:border-box;padding:3vw 3.4vw;background:#fff;color:#2b2230;
+  border:2px solid #3a2b33;border-radius:14px;box-shadow:0 3px 0 rgba(0,0,0,.18);font:600 3.9vw/1.25 "Segoe UI","Segoe UI Emoji",system-ui,sans-serif;display:grid;gap:1.3vw}
+#setup[hidden]{display:none}
+#setup .t{font-size:4.6vw}
+#setup .lb{font-size:3.4vw;color:#6b6070;margin-top:.6vw}
+#setup .two{display:grid;grid-template-columns:1fr 1fr;gap:2vw}
+#setup .two label{display:grid;gap:.8vw;font-size:3.4vw;color:#6b6070}
+#setup input{font:inherit;font-size:3.9vw;color:#2b2230;padding:1.4vw 2vw;border:2px solid #d9d2dc;border-radius:8px;outline:none;min-width:0}
+#setup input:focus{border-color:#f2a356}
+#setup button{font:inherit;cursor:pointer;border:2px solid #d9d2dc;border-radius:999px;background:#fff;color:inherit;padding:.8vw 2.6vw}
+#setup .chips,#setup .sw{display:flex;flex-wrap:wrap;gap:1.4vw}
+#setup [aria-pressed="true"]{border-color:#3a2b33;background:#fff1e0}
+#setup .sw button{width:6.6vw;height:6.6vw;padding:0;background:var(--c)}
+#setup .sw button.auto{background:conic-gradient(#f2a356 0 25%,#66c845 0 50%,#5b8def 0 75%,#f39bb2 0)}
+#setup .sw [aria-pressed="true"]{outline:2px solid #3a2b33;outline-offset:1px}
+#setup .act{display:flex;justify-content:flex-end;gap:2vw;margin-top:1vw}
+#setup .ok{background:#f2a356;border-color:#3a2b33;color:#fff}
 /* animation (same as the approved draft) */
 .breath{transform-box:view-box;transform-origin:130px 200px;animation:breath 3.2s ease-in-out infinite}
 @keyframes breath{50%{transform:scale(1.018,1.012)}}
@@ -45,6 +63,15 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
 </head>
 <body>
 <div id="bubble"></div>
+<form id="setup" hidden autocomplete="off">
+  <b class="t">Làm quen nha! 🐾</b>
+  <div class="two"><label>Tên của bạn<input id="nm" maxlength="20" placeholder="VD: Lan" spellcheck="false"></label>
+    <label>Tên thú cưng<input id="pn" maxlength="12" spellcheck="false"></label></div>
+  <div class="lb">Gọi bạn là</div><div class="chips" id="call"></div>
+  <div class="lb">Màu bàn phím</div><div class="sw" id="kb"></div>
+  <div class="lb">Màu vòng cổ</div><div class="sw" id="collar"></div>
+  <div class="act"><button type="button" id="skip">Để sau</button><button type="submit" class="ok">Lưu</button></div>
+</form>
 <div id="pet"></div>
 <script src="zodiac.js"></script>
 <script src="lines.js"></script>
