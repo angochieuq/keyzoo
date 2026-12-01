@@ -55,3 +55,29 @@ jobs:
           releaseName: KeyZoo ${{ github.ref_name }}
           releaseDraft: true
           args: ${{ matrix.args }}
+
+  # friendly download names for people who do not know the file types (Windows-KeyZoo-…, MacOS-KeyZoo-…, Linux-KeyZoo-…);
+  # the portable Windows exe is uploaded by hand as Windows-KeyZoo-ChayLuon-v<version>.exe
+  rename:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rename release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          V="${TAG#v}"
+          gh api "repos/$REPO/releases" --jq ".[] | select(.tag_name==\"$TAG\") | .assets[] | \"\(.id) \(.name)\"" | while read -r id name; do
+            case "$name" in
+              *_x64-setup.exe)  new="Windows-KeyZoo-CaiDat-v$V.exe" ;;
+              *_universal.dmg)  new="MacOS-KeyZoo-v$V.dmg" ;;
+              *_amd64.deb)      new="Linux-KeyZoo-Ubuntu-Debian-v$V.deb" ;;
+              *_amd64.AppImage) new="Linux-KeyZoo-v$V.AppImage" ;;
+              *.app.tar.gz)     gh api -X DELETE "repos/$REPO/releases/assets/$id"; continue ;;
+              *)                continue ;;
+            esac
+            gh api -X PATCH "repos/$REPO/releases/assets/$id" -f name="$new" > /dev/null
+            echo "$name -> $new"
+          done

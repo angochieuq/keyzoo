@@ -11,13 +11,13 @@
 
 Vào mục [**Releases**](../../releases/latest):
 
-| Máy | File | Ghi chú |
+| Máy | Tải file | Ghi chú |
 | --- | --- | --- |
-| Windows 10/11 | `KeyZoo-v*.exe` | Chạy luôn, không cần cài. Chép vào Desktop hoặc Documents rồi bấm đúp. |
-| Windows 10/11 | `KeyZoo_*_x64-setup.exe` | Cài đặt bình thường (có shortcut, gỡ cài đặt được, tự tải WebView2 nếu máy thiếu). |
-| macOS 10.15+ (Intel và Apple Silicon) | `KeyZoo_*_universal.dmg` | Mở file, kéo KeyZoo vào Applications. |
-| Linux (Ubuntu, Debian…) | `KeyZoo_*_amd64.deb` | `sudo apt install ./KeyZoo_*_amd64.deb` |
-| Linux (bản khác) | `KeyZoo_*_amd64.AppImage` | `chmod +x` rồi chạy. |
+| Windows 10/11 | `Windows-KeyZoo-ChayLuon-v*.exe` | **Chạy luôn**, không cần cài. Chép vào Desktop hoặc Documents rồi bấm đúp. |
+| Windows 10/11 | `Windows-KeyZoo-CaiDat-v*.exe` | **Cài đặt** bình thường (có shortcut, gỡ cài đặt được, tự tải WebView2 nếu máy thiếu). |
+| macOS 10.15+ (Intel và chip M) | `MacOS-KeyZoo-v*.dmg` | Mở file, kéo KeyZoo vào Applications. |
+| Linux Ubuntu, Debian | `Linux-KeyZoo-Ubuntu-Debian-v*.deb` | `sudo apt install ./Linux-KeyZoo-Ubuntu-Debian-v*.deb` |
+| Linux bản khác | `Linux-KeyZoo-v*.AppImage` | `chmod +x` rồi chạy. |
 
 > **Windows:** lần đầu chạy, SmartScreen có thể cảnh báo vì file chưa có chữ ký số. Bấm **More info → Run anyway**.
 >
@@ -53,7 +53,7 @@ Vào mục [**Releases**](../../releases/latest):
   - Hổ vồ cả hai chân khi bấm Space, Rồng phun lửa khi bấm Enter, Chó càng gõ đuôi càng vẫy.
 - **Có cả con chuột máy tính**: bạn bấm chuột, thú cưng cũng bấm chuột theo, có tiếng click.
 - **Phím nảy, chữ bay lên** mỗi lần gõ, kèm **tiếng gõ phím tự chọn** (chuột phải → *Tiếng gõ phím*): bàn phím cơ "cóc cóc", "ớ ớ", quất roi "chát!", boing, bong bóng "póc", meo meo, hoặc tắt.
-- **Quất roi**: bấm đúp vào thú cưng, nó giật mình rung lên và than *"Bạo lực công sở! Tui báo công đoàn đó!"* (ý tưởng từ OpenWhip).
+- **Quất roi**: bấm đúp vào thú cưng, nó giật mình rung lên và than *"Bạo lực công sở! Tui dỗi rồi đó!"* (ý tưởng từ OpenWhip).
 - **Mắt nhìn theo chuột**, đầu nghiêng theo.
 - **13 biểu cảm** (10 biểu cảm thường và 3 kiểu khi nhắc nhở) đổi theo cách bạn làm việc:
   - đang gõ thì chăm chú

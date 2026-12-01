@@ -80,7 +80,7 @@ const REMIND={
 };
 
 /* bị quất roi (bấm đúp vào thú cưng) */
-const WHIP=['Á! Đánh tui chi vậy?!','Ớ ớ… tui gõ nhanh liền nè!','Dạ dạ, tui làm liền, đừng đánh!','Bạo lực công sở! Tui báo công đoàn đó!',
+const WHIP=['Á! Đánh tui chi vậy?!','Ớ ớ… tui gõ nhanh liền nè!','Dạ dạ, tui làm liền, đừng đánh!','Bạo lực công sở! Tui dỗi rồi đó!',
   'Đau! Mà thôi, tui làm tiếp…','Quất nữa là tui nghỉ việc luôn á!','Tư bản bóc lột thú cưng!','Ớ! Tui có làm gì đâu mà!'];
 
 const LINES={
