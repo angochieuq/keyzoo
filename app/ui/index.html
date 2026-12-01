@@ -35,6 +35,16 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
 .card .sw button.auto{background:conic-gradient(#f2a356 0 25%,#66c845 0 50%,#5b8def 0 75%,#f39bb2 0)}
 .card .sw [aria-pressed="true"]{outline:2px solid #3a2b33;outline-offset:1px}
 .card .act{display:flex;justify-content:flex-end;gap:2vw;margin-top:1vw}
+/* reminder: a big notice that stays until the user answers it */
+#alert{top:3vw;text-align:center;justify-items:center;gap:1.6vw;padding:4vw 4vw 3.4vw;background:linear-gradient(#fff9e6,#ffffff);border:3px solid #f2a356;
+  box-shadow:0 0 0 4px rgba(242,163,86,.25),0 6px 0 rgba(0,0,0,.18);animation:alertIn .45s cubic-bezier(.3,1.6,.5,1),alertNudge 2.6s ease-in-out .6s infinite}
+#alert .ai{font-size:15vw;line-height:1}
+#alert .at{font-size:6.6vw;line-height:1.15;color:#2b2230}
+#alert .am{font-size:4.6vw;font-weight:600;color:#4a3f4e}
+#alert .act{width:100%;justify-content:center}
+#alert button{font-size:4vw;padding:1.6vw 3.4vw}
+@keyframes alertIn{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes alertNudge{0%,86%,100%{transform:rotate(0)}89%{transform:rotate(-2deg)}92%{transform:rotate(2deg)}95%{transform:rotate(-1deg)}}
 .card .rrow{display:flex;align-items:center;justify-content:space-between;gap:2vw;font-size:3.7vw}
 .card select,.card .rrow input{font:inherit;font-size:3.7vw;color:#2b2230;padding:.8vw 1.4vw;border:2px solid #d9d2dc;border-radius:8px;background:#fff;outline:none}
 .card select:focus{border-color:#f2a356}
@@ -89,6 +99,10 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
   <label class="rrow">🏃 Tan làm (báo trước 5')<input id="wend" type="time"></label>
   <div class="act"><button type="button" id="rskip">Để sau</button><button type="submit" class="ok">Lưu</button></div>
 </form>
+<div id="alert" class="card" hidden role="alertdialog" aria-labelledby="atitle">
+  <div class="ai" id="aicon"></div><b class="at" id="atitle"></b><div class="am" id="amsg"></div>
+  <div class="act"><button type="button" id="asnooze"></button><button type="button" class="ok" id="adone"></button></div>
+</div>
 <div id="pet"></div>
 <script src="zodiac.js"></script>
 <script src="lines.js"></script>

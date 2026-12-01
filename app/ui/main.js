@@ -71,6 +71,10 @@ function synth(name,vol=1,p=1){
     o.type='sine';o.frequency.setValueAtTime(180*p,t);o.frequency.exponentialRampToValueAtTime(520*p,t+.05);o.frequency.exponentialRampToValueAtTime(260*p,t+d);
     lfo.frequency.value=16;depth.gain.setValueAtTime(70*p,t);depth.gain.exponentialRampToValueAtTime(1,t+d);lfo.connect(depth).connect(o.frequency);
     env(o,t,.35,.01,d);o.start(t);lfo.start(t);o.stop(t+d+.1);lfo.stop(t+d+.1);
+  }else if(name==='chime'){ // two soft bell notes
+    for(const [at,f] of [[t,1318.5],[t+.18,1046.5]]){const o=actx.createOscillator(),o2=actx.createOscillator();o.type='sine';o2.type='sine';
+      o.frequency.value=f;o2.frequency.value=f*2.76;const g2=actx.createGain();g2.gain.value=.25;o2.connect(g2);env(o,at,.5,.005,.9);env(g2,at,.5,.005,.5);
+      o.start(at);o2.start(at);o.stop(at+1);o2.stop(at+.6);}
   }else if(name==='pop'){ // bubble pop
     const o=actx.createOscillator();o.type='sine';o.frequency.setValueAtTime(900*p,t);o.frequency.exponentialRampToValueAtTime(180*p,t+.07);
     env(o,t,.5,.002,.08);o.start(t);o.stop(t+.12);hiss(t,.02,3000,5000,1,.12,.001);
@@ -386,21 +390,41 @@ function setReminders(r){
   rem={...rem,...(r||{})};const now=Date.now();
   for(const k of RKEYS)due[k]=rem[k]?now+rem[k]*60000:0;
 }
+/* reminders show as a big notice (not a chat bubble) that waits for an answer */
+const ALERT={
+  water:['💧','Uống nước thôi!'],stand:['🧘','Đứng dậy vận động!'],eyes:['👀','Cho mắt nghỉ xíu!'],custom:['📝','Nhắc nhở'],
+  soon:['🎒','Còn 5 phút tan làm!'],off:['🏃','Hết giờ làm rồi!'],
+};
+const $alert=document.getElementById('alert');let alertKey=null;
 function remindNow(k){
-  const t=k==='custom'?(rem.text||'Tới giờ rồi nè!'):fill(pick(REMIND[k]));
-  flash('surprised',900);setTimeout(()=>flash('happy',2500),900);
-  say('remind',`⏰ ${t}`,{force:true,ms:9000,raw:k==='custom'});
+  const [icon,title]=ALERT[k],work=k==='soon'||k==='off';
+  document.getElementById('aicon').textContent=icon;document.getElementById('atitle').textContent=title;
+  document.getElementById('amsg').textContent=k==='custom'?(rem.text||'Tới giờ rồi nè!'):fill(pick(REMIND[k]));
+  document.getElementById('adone').textContent=work?'Xủi thôi! 🏃':'Xong rồi ✓';
+  document.getElementById('asnooze').textContent=work?'Làm thêm chút 😢':"Nhắc lại sau 5'";
+  alertKey=k;$alert.hidden=false;$bubble.classList.remove('show');
+  ignoring=false;win.setIgnoreCursorEvents(false).catch(()=>{});
+  if(soundKind!=='off')synth('chime',.6);
+  flash('surprised',1200);setTimeout(()=>flash('happy',2500),1200);
 }
+function closeAlert(done){
+  const k=alertKey;$alert.hidden=true;alertKey=null;
+  if(!done&&RKEYS.includes(k))due[k]=Date.now()+300000; // snooze 5 minutes
+  if(done){flash('love',1500);say('pet',k==='off'||k==='soon'?'Về thôi về thôi! 🏃💨':`Giỏi quá ${who()}! 💖`,{force:true,ms:2500});}
+  else if(k==='off'||k==='soon'){flash('cry',1500);say('pet','Tư bản lại thắng rồi… 😢',{force:true,ms:2500});}
+}
+document.getElementById('adone').addEventListener('click',()=>closeAlert(true));
+document.getElementById('asnooze').addEventListener('click',()=>closeAlert(false));
 /* away for 5+ minutes: hold the reminder and give it within ~15 s of coming back */
 setInterval(()=>{
   const now=Date.now();
-  if(!$setup.hidden||!$remind.hidden||now-lastKey>300000)return;
+  if(!$setup.hidden||!$remind.hidden||!$alert.hidden||now-lastKey>300000)return;
   /* end of the working day: once 5 minutes before, once on time (each once a day, within half an hour) */
   if(rem.work_end){
     const d=new Date(),[h,m]=rem.work_end.split(':').map(Number),end=new Date(d).setHours(h,m,0,0),day=d.toDateString();
-    for(const [key,at,list] of [['soon',end-300000,REMIND.soon],['off',end,REMIND.off]])
+    for(const [key,at] of [['soon',end-300000],['off',end]])
       if(offDone[key]!==day&&now>=at&&now<at+1800000){offDone[key]=day;
-        if(key==='off'&&now<end+300000||key==='soon'&&now<end){flash('happy',3000);say('remind',fill(pick(list)),{force:true,ms:9000});return;}}
+        if(key==='off'&&now<end+300000||key==='soon'&&now<end){remindNow(key);return;}}
   }
   const k=RKEYS.find(k=>due[k]&&now>=due[k]);
   if(k){due[k]=now+rem[k]*60000;remindNow(k);}
