@@ -47,7 +47,7 @@ Vào mục [**Releases**](../../releases/latest):
   - Hổ vồ cả hai chân khi bấm Space, Rồng phun lửa khi bấm Enter, Chó càng gõ đuôi càng vẫy.
 - **Có cả con chuột máy tính**: bạn bấm chuột, thú cưng cũng bấm chuột theo, có tiếng click.
 - **Phím nảy, chữ bay lên** mỗi lần gõ, kèm **tiếng gõ phím tự chọn** (chuột phải → *Tiếng gõ phím*): bàn phím cơ "cóc cóc", "ớ ớ", quất roi "chát!", boing, bong bóng "póc", meo meo, hoặc tắt.
-- **Quất roi**: bấm đúp vào thú cưng, nghe "chát!", thú cưng kêu "ớ ớ" và than *"Bạo lực công sở! Tui báo công đoàn đó!"* (ý tưởng từ OpenWhip; mọi âm thanh troll đều tự tạo bằng code).
+- **Quất roi**: bấm đúp vào thú cưng, nó giật mình rung lên và than *"Bạo lực công sở! Tui báo công đoàn đó!"* (ý tưởng từ OpenWhip).
 - **Mắt nhìn theo chuột**, đầu nghiêng theo.
 - **10 biểu cảm** đổi theo cách bạn làm việc:
   - đang gõ thì chăm chú
@@ -68,7 +68,6 @@ Vào mục [**Releases**](../../releases/latest):
   - đặt tên - màu sắc
   - nhắc nhở
   - tiếng gõ phím (chọn kiểu tiếng)
-  - tiếng troll (bấm đúp để quất roi)
   - hiện chữ khi gõ
   - luôn nằm trên cùng
   - mở cùng Windows

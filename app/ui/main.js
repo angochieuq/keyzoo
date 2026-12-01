@@ -45,9 +45,9 @@ function play(name,vol=.55,rate=1){
   s.buffer=buf[name];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(actx.destination);s.start();
 }
 /* ---- generated sounds (Web Audio, no recordings) ----
-   used for the per-key sound packs (menu "Tiếng gõ phím") and the troll effects (whip on double-click, "ớ ớ", boing).
+   used for the per-key sound packs (menu "Tiếng gõ phím") and the reminder chime.
    p = pitch factor, so repeated key sounds vary a little */
-let trollOn=true,soundKind='kb',noise=null;
+let soundKind='kb',noise=null;
 function synth(name,vol=1,p=1){
   if(!actx)return;
   if(actx.state==='suspended')actx.resume().catch(()=>{});
@@ -86,8 +86,6 @@ function synth(name,vol=1,p=1){
     o.frequency.exponentialRampToValueAtTime(430*p,t+.28);f1.frequency.setValueAtTime(900,t);f1.frequency.exponentialRampToValueAtTime(1900,t+.08);f1.frequency.exponentialRampToValueAtTime(800,t+.28);
   }
 }
-/* troll effects can be switched off on their own (menu "Tiếng troll") */
-const sfx=(name,vol=1)=>{if(trollOn)synth(name,vol);};
 /* the user's chosen sound for one key press; Space/Enter/Backspace sound bigger, letters vary in pitch */
 const PACKS={
   oo:(big,enter)=>enter?synth('oo',1.1):synth('o1',1.2,big?.8:.9+Math.random()*.3),
@@ -266,9 +264,9 @@ function mood(code){
   else if(code==='Backspace'){
     bs=bs.filter(t=>now-t<3000);bs.push(now);
     if(bs.length>=6){flash('cry',1400);say('bs',pick(LINES.bs));}
-    else if(bs.length>=4){flash('grumpy',1100);if(say('bs',pick(LINES.bs)))sfx('oo',.8);}
+    else if(bs.length>=4){flash('grumpy',1100);say('bs',pick(LINES.bs));}
   }
-  else if(code==='Enter'&&now>exUntil){flash('happy',700);if(Math.random()<.12&&say('enter',pick(LINES.enter)))sfx('boing',.7);}
+  else if(code==='Enter'&&now>exUntil){flash('happy',700);if(Math.random()<.12)say('enter',pick(LINES.enter));}
   const burst=keys.filter(t=>now-t<5000).length;
   if(keys.length>200&&say('much',pick(LINES.much)))flash('grumpy',1500);
   else if(burst>40&&say('fast',pick(LINES.fast)))flash('surprised',1300);
@@ -304,9 +302,8 @@ $pet.addEventListener('mousedown',e=>{if(e.button===0)down={x:e.screenX,y:e.scre
 window.addEventListener('mousemove',e=>{
   if(down&&Math.abs(e.screenX-down.x)+Math.abs(e.screenY-down.y)>4){down=null;flash('surprised',1200);say('drag',pick(LINES.drag),{force:true});win.startDragging();}
 });
-/* double-click = crack the whip (idea from OpenWhip): the pet yelps and gets back to work */
+/* double-click = crack the whip (idea from OpenWhip): the pet flinches and gets back to work */
 $pet.addEventListener('dblclick',()=>{
-  sfx('whip');setTimeout(()=>sfx('oo'),260);
   flash('cry',1600);say('whip',pick(LINES.whip),{force:true,ms:3200});
   els.svg.classList.remove('shake');void els.svg.getBoundingClientRect();els.svg.classList.add('shake');
 });
@@ -320,7 +317,7 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
 
 (async()=>{
   const s=await invoke('get_settings');
-  soundKind=s.sound_kind||'kb';soundOn=soundKind!=='off';popupsOn=s.popups!==false;trollOn=s.troll!==false;
+  soundKind=s.sound_kind||'kb';soundOn=soundKind!=='off';popupsOn=s.popups!==false;
   me={name:s.name||'',call:s.call||'bạn',self:s.selfcall||'',kb:s.kb||'',collar:s.collar||'',pets:s.pets||{}};
   layoutKeys(s.kb_layout,s.flip);setReminders(s.remind);
   cur=A.find(a=>a.id===s.animal)||A[3];
@@ -337,7 +334,6 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
   await listen('click',()=>{lastAct=Date.now();if($setup.hidden)press('Mouse');});
   await listen('cursor',e=>{mouse=e.payload;hitTest(mouse);lastAct=Date.now();});
   await listen('soundkind',e=>{soundKind=e.payload;soundOn=soundKind!=='off';clickFor('KeyA');});
-  await listen('troll',e=>{trollOn=!!e.payload;});
   await listen('popups',e=>{popupsOn=!!e.payload;});
   await listen('animal',e=>{
     cur=A.find(a=>a.id===e.payload)||cur;mount();flash('happy',1200);

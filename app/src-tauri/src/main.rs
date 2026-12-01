@@ -83,8 +83,6 @@ struct Settings {
     sound_kind: String,
     /// float each pressed key's label above the keyboard
     popups: bool,
-    /// synthesised troll sounds (whip on double-click, "ớ ớ", boing)
-    troll: bool,
     /// the user's name, how the pet calls them (anh / chị / sếp / 3by / anything typed) and itself ("" = automatic)
     name: String,
     call: String,
@@ -112,7 +110,6 @@ impl Default for Settings {
             sound: true,
             sound_kind: "kb".into(),
             popups: true,
-            troll: true,
             name: String::new(),
             call: "bạn".into(),
             selfcall: String::new(),
@@ -137,7 +134,6 @@ struct MenuParts {
     auto: CheckMenuItem<Wry>,
     sounds: Vec<CheckMenuItem<Wry>>,
     popups: CheckMenuItem<Wry>,
-    troll: CheckMenuItem<Wry>,
     show: MenuItem<Wry>,
 }
 
@@ -298,7 +294,6 @@ fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<M
     }
     let sound_menu = sound_menu.build()?;
     let popups = CheckMenuItemBuilder::with_id("popups", "Hiện chữ khi gõ").checked(s.popups).build(app)?;
-    let troll = CheckMenuItemBuilder::with_id("troll", "Tiếng troll (bấm đúp để quất roi)").checked(s.troll).build(app)?;
     let profile = MenuItemBuilder::with_id("profile", "Đặt Tên - Màu Sắc…").build(app)?;
     let remind = MenuItemBuilder::with_id("remind", "Nhắc nhở…").build(app)?;
     let flip = CheckMenuItemBuilder::with_id("flip", "Quay về phía thú cưng").checked(s.flip).build(app)?;
@@ -322,14 +317,13 @@ fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<M
         .separator()
         .item(&sound_menu)
         .item(&popups)
-        .item(&troll)
         .item(&top)
         .item(&auto)
         .separator()
         .item(&show)
         .item(&quit)
         .build()?;
-    Ok(MenuParts { menu, animals, sizes, layouts, top, flip, auto, sounds, popups, troll, show })
+    Ok(MenuParts { menu, animals, sizes, layouts, top, flip, auto, sounds, popups, show })
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
@@ -370,12 +364,6 @@ fn on_menu(app: &AppHandle, id: &str) {
                 s.on_top = !s.on_top;
                 let _ = p.top.set_checked(s.on_top);
                 let _ = win.set_always_on_top(s.on_top);
-            }
-            "troll" => {
-                let mut s = st.settings.lock().unwrap();
-                s.troll = !s.troll;
-                let _ = p.troll.set_checked(s.troll);
-                let _ = win.emit("troll", s.troll);
             }
             "popups" => {
                 let mut s = st.settings.lock().unwrap();
