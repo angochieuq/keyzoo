@@ -41,35 +41,57 @@ function play(name,vol=.55,rate=1){
   const s=actx.createBufferSource(),g=actx.createGain();
   s.buffer=buf[name];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(actx.destination);s.start();
 }
-/* ---- troll sound effects, synthesised with Web Audio (no recordings): whip crack, cartoon "ớ ớ", boing ---- */
-let trollOn=true,noise=null;
-function sfx(name,vol=1){
-  if(!trollOn||!actx)return;
+/* ---- generated sounds (Web Audio, no recordings) ----
+   used for the per-key sound packs (menu "Tiếng gõ phím") and the troll effects (whip on double-click, "ớ ớ", boing).
+   p = pitch factor, so repeated key sounds vary a little */
+let trollOn=true,soundKind='kb',noise=null;
+function synth(name,vol=1,p=1){
+  if(!actx)return;
   if(actx.state==='suspended')actx.resume().catch(()=>{});
   if(!noise){noise=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
   const t=actx.currentTime,out=actx.createGain();out.gain.value=vol;out.connect(actx.destination);
   const env=(node,at,peak,attack,decay)=>{const g=actx.createGain();g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(peak,at+attack);g.gain.exponentialRampToValueAtTime(.0001,at+attack+decay);node.connect(g).connect(out);return g;};
   const hiss=(at,dur,f0,f1,q,peak,attack)=>{const n=actx.createBufferSource(),f=actx.createBiquadFilter();n.buffer=noise;f.type='bandpass';f.Q.value=q;
     f.frequency.setValueAtTime(f0,at);f.frequency.exponentialRampToValueAtTime(f1,at+dur);n.connect(f);env(f,at,peak,attack,dur-attack);n.start(at);n.stop(at+dur+.05);};
+  /* buzzy voice through two vowel formants; f0 = [start, end] pitch */
+  const voice=(at,dur,f0,fa,fb)=>{const o=actx.createOscillator(),f1=actx.createBiquadFilter(),f2=actx.createBiquadFilter(),mix=actx.createGain();
+    o.type='sawtooth';o.frequency.setValueAtTime(f0[0],at);o.frequency.exponentialRampToValueAtTime(f0[1],at+dur*.8);
+    f1.type='bandpass';f1.frequency.value=fa;f1.Q.value=7;f2.type='bandpass';f2.frequency.value=fb;f2.Q.value=9;
+    o.connect(f1).connect(mix);o.connect(f2).connect(mix);env(mix,at,.9,.025,dur-.025);o.start(at);o.stop(at+dur+.05);return {o,f1};};
   if(name==='whip'){ // swoosh through the air, then the crack
-    hiss(t,.16,500,3500,1.2,.18,.12);
-    hiss(t+.15,.06,2500,6000,.7,.9,.004);
-    hiss(t+.15,.12,900,300,1.5,.35,.003);
-  }else if(name==='oo'){ // two rising "ớ" syllables: a buzzy voice through two vowel formants
-    for(const at of [t,t+.24]){
-      const o=actx.createOscillator(),f1=actx.createBiquadFilter(),f2=actx.createBiquadFilter(),mix=actx.createGain();
-      o.type='sawtooth';o.frequency.setValueAtTime(210,at);o.frequency.exponentialRampToValueAtTime(330,at+.17);
-      f1.type='bandpass';f1.frequency.value=560;f1.Q.value=7;f2.type='bandpass';f2.frequency.value=1150;f2.Q.value=9;
-      o.connect(f1).connect(mix);o.connect(f2).connect(mix);env(mix,at,.9,.03,.16);o.start(at);o.stop(at+.22);
-    }
+    hiss(t,.16,500,3500,1.2,.18,.12);hiss(t+.15,.06,2500,6000,.7,.9,.004);hiss(t+.15,.12,900,300,1.5,.35,.003);
+  }else if(name==='crack'){ // the crack alone, short enough for every key
+    hiss(t,.05,2500*p,6000*p,.7,.8,.003);hiss(t,.09,900*p,300*p,1.5,.3,.003);
+  }else if(name==='oo'){ // two rising "ớ"
+    for(const at of [t,t+.24])voice(at,.19,[210*p,330*p],560,1150);
+  }else if(name==='o1'){ // one short "ớ"
+    voice(t,.14,[220*p,340*p],560,1150);
   }else if(name==='boing'){ // spring: pitch jumps up and wobbles down
-    const o=actx.createOscillator(),lfo=actx.createOscillator(),depth=actx.createGain();
-    o.type='sine';o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(520,t+.06);o.frequency.exponentialRampToValueAtTime(260,t+.5);
-    lfo.frequency.value=16;depth.gain.setValueAtTime(70,t);depth.gain.exponentialRampToValueAtTime(1,t+.5);lfo.connect(depth).connect(o.frequency);
-    env(o,t,.35,.01,.5);o.start(t);lfo.start(t);o.stop(t+.6);lfo.stop(t+.6);
+    const o=actx.createOscillator(),lfo=actx.createOscillator(),depth=actx.createGain(),d=.45;
+    o.type='sine';o.frequency.setValueAtTime(180*p,t);o.frequency.exponentialRampToValueAtTime(520*p,t+.05);o.frequency.exponentialRampToValueAtTime(260*p,t+d);
+    lfo.frequency.value=16;depth.gain.setValueAtTime(70*p,t);depth.gain.exponentialRampToValueAtTime(1,t+d);lfo.connect(depth).connect(o.frequency);
+    env(o,t,.35,.01,d);o.start(t);lfo.start(t);o.stop(t+d+.1);lfo.stop(t+d+.1);
+  }else if(name==='pop'){ // bubble pop
+    const o=actx.createOscillator();o.type='sine';o.frequency.setValueAtTime(900*p,t);o.frequency.exponentialRampToValueAtTime(180*p,t+.07);
+    env(o,t,.5,.002,.08);o.start(t);o.stop(t+.12);hiss(t,.02,3000,5000,1,.12,.001);
+  }else if(name==='meo'){ // "meo": pitch up then down while the vowel opens (i → a → o)
+    const {o,f1}=voice(t,.28,[520*p,760*p],900,2700);
+    o.frequency.exponentialRampToValueAtTime(430*p,t+.28);f1.frequency.setValueAtTime(900,t);f1.frequency.exponentialRampToValueAtTime(1900,t+.08);f1.frequency.exponentialRampToValueAtTime(800,t+.28);
   }
 }
+/* troll effects can be switched off on their own (menu "Tiếng troll") */
+const sfx=(name,vol=1)=>{if(trollOn)synth(name,vol);};
+/* the user's chosen sound for one key press; Space/Enter/Backspace sound bigger, letters vary in pitch */
+const PACKS={
+  oo:(big,enter)=>enter?synth('oo',1.1):synth('o1',1.2,big?.8:.9+Math.random()*.3),
+  whip:(big,enter)=>enter?synth('whip',.7):synth('crack',.5,big?.75:.9+Math.random()*.25),
+  boing:(big)=>synth('boing',.9,big?.7:.9+Math.random()*.35),
+  pop:(big)=>synth('pop',.55,big?.6:.85+Math.random()*.4),
+  meo:(big,enter)=>{synth('meo',.85,big?.85:.95+Math.random()*.25);if(enter)setTimeout(()=>synth('meo',.85,1.15),180);},
+};
 function clickFor(code){
+  if(soundKind==='off')return;
+  if(soundKind!=='kb'&&PACKS[soundKind]){const enter=code==='Enter'||code==='NumpadEnter';PACKS[soundKind](enter||code==='Space'||code==='Backspace'||code==='Mouse',enter);return;}
   if(code==='Mouse')play('mouse_down0',.6);
   else if(code==='Space')play(pick(['space0','space1']));
   else if(code==='Enter'||code==='NumpadEnter')play('enter',.6);
@@ -82,7 +104,7 @@ const GAP=20000,cd={};let lastSay=0;
 /* cat = category (own cooldown below); force = reply to a direct action (pet, drag, wake) */
 const CD={whip:0,remind:0,much:180000,long:1500000,bs:45000,enter:120000,rand:420000,sleep:0,wake:0,pet:1200,drag:4000,greet:0,time:0,
   copy:90000,paste:90000,undo:60000,save:120000,alttab:120000,shot:60000,caps:120000,idle:0,morning:0,fast:240000};
-/* ---- who the pet is talking to (menu "Tên & màu sắc…"): name, how to call them, colours ---- */
+/* ---- who the pet is talking to (menu "Đặt Tên - Màu Sắc…"): name, how to call them, colours ---- */
 let me={name:'',call:'bạn',self:'',kb:'',collar:'',pets:{}};
 const pn=()=>me.pets[cur.id]||cur.name; // the pet's own name, else the animal's
 const cap=s=>s[0].toUpperCase()+s.slice(1);
@@ -291,7 +313,7 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
 
 (async()=>{
   const s=await invoke('get_settings');
-  soundOn=s.sound!==false;popupsOn=s.popups!==false;trollOn=s.troll!==false;
+  soundKind=s.sound_kind||'kb';soundOn=soundKind!=='off';popupsOn=s.popups!==false;trollOn=s.troll!==false;
   me={name:s.name||'',call:s.call||'bạn',self:s.selfcall||'',kb:s.kb||'',collar:s.collar||'',pets:s.pets||{}};
   layoutKeys(s.kb_layout,s.flip);setReminders(s.remind);
   cur=A.find(a=>a.id===s.animal)||A[3];
@@ -307,7 +329,7 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
   await listen('key',e=>press(e.payload));
   await listen('click',()=>{if($setup.hidden)press('Mouse');});
   await listen('cursor',e=>{mouse=e.payload;hitTest(mouse);});
-  await listen('sound',e=>{soundOn=!!e.payload;});
+  await listen('soundkind',e=>{soundKind=e.payload;soundOn=soundKind!=='off';clickFor('KeyA');});
   await listen('troll',e=>{trollOn=!!e.payload;});
   await listen('popups',e=>{popupsOn=!!e.payload;});
   await listen('animal',e=>{

@@ -36,6 +36,16 @@ const ANIMALS: &[(&str, &str)] = &[
     ("thantai", "Mèo thần tài"),
 ];
 const ZODIAC: usize = 12;
+/// key sound packs: "kb" = recorded mechanical clicks, the others are generated in the page
+const SOUNDS: [(&str, &str); 7] = [
+    ("kb", "Bàn phím cơ (cóc cóc)"),
+    ("oo", "Ớ ớ"),
+    ("whip", "Quất roi (chát!)"),
+    ("boing", "Boing boing"),
+    ("pop", "Bong bóng (póc)"),
+    ("meo", "Meo meo"),
+    ("off", "Tắt tiếng"),
+];
 const KEYBOARDS: [(&str, &str); 2] = [("65", "65% (gọn)"), ("108", "108 phím (đầy đủ)")];
 const SIZES: [(&str, &str, f64); 3] = [("s", "Nhỏ", 0.7), ("m", "Vừa", 1.0), ("l", "Lớn", 1.35)];
 const BASE_W: f64 = 300.0;
@@ -67,7 +77,10 @@ struct Settings {
     on_top: bool,
     /// last window position (physical px); None = put it in the bottom-right corner
     pos: Option<(i32, i32)>,
+    /// old on/off switch, kept only to read settings from v1.7.0 and earlier (false → sound_kind "off")
     sound: bool,
+    /// key sound pack, see SOUNDS
+    sound_kind: String,
     /// float each pressed key's label above the keyboard
     popups: bool,
     /// synthesised troll sounds (whip on double-click, "ớ ớ", boing)
@@ -97,6 +110,7 @@ impl Default for Settings {
             on_top: true,
             pos: None,
             sound: true,
+            sound_kind: "kb".into(),
             popups: true,
             troll: true,
             name: String::new(),
@@ -121,7 +135,7 @@ struct MenuParts {
     top: CheckMenuItem<Wry>,
     flip: CheckMenuItem<Wry>,
     auto: CheckMenuItem<Wry>,
-    sound: CheckMenuItem<Wry>,
+    sounds: Vec<CheckMenuItem<Wry>>,
     popups: CheckMenuItem<Wry>,
     troll: CheckMenuItem<Wry>,
     show: MenuItem<Wry>,
@@ -274,10 +288,18 @@ fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<M
     }
     let top = CheckMenuItemBuilder::with_id("top", "Luôn nằm trên cùng").checked(s.on_top).build(app)?;
     let auto = CheckMenuItemBuilder::with_id("auto", "Mở cùng Windows").checked(autostart).build(app)?;
-    let sound = CheckMenuItemBuilder::with_id("sound", "Tiếng gõ phím").checked(s.sound).build(app)?;
+    let sounds: Vec<CheckMenuItem<Wry>> = SOUNDS
+        .iter()
+        .map(|(id, name)| CheckMenuItemBuilder::with_id(format!("snd:{id}"), *name).checked(*id == s.sound_kind).build(app))
+        .collect::<Result<_, _>>()?;
+    let mut sound_menu = SubmenuBuilder::new(app, "Tiếng gõ phím");
+    for i in &sounds {
+        sound_menu = sound_menu.item(i);
+    }
+    let sound_menu = sound_menu.build()?;
     let popups = CheckMenuItemBuilder::with_id("popups", "Hiện chữ khi gõ").checked(s.popups).build(app)?;
     let troll = CheckMenuItemBuilder::with_id("troll", "Tiếng troll (bấm đúp để quất roi)").checked(s.troll).build(app)?;
-    let profile = MenuItemBuilder::with_id("profile", "Tên & màu sắc…").build(app)?;
+    let profile = MenuItemBuilder::with_id("profile", "Đặt Tên - Màu Sắc…").build(app)?;
     let remind = MenuItemBuilder::with_id("remind", "Nhắc nhở…").build(app)?;
     let flip = CheckMenuItemBuilder::with_id("flip", "Quay về phía thú cưng").checked(s.flip).build(app)?;
     let layouts: Vec<CheckMenuItem<Wry>> = KEYBOARDS
@@ -298,7 +320,7 @@ fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<M
         .item(&profile)
         .item(&remind)
         .separator()
-        .item(&sound)
+        .item(&sound_menu)
         .item(&popups)
         .item(&troll)
         .item(&top)
@@ -307,7 +329,7 @@ fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<M
         .item(&show)
         .item(&quit)
         .build()?;
-    Ok(MenuParts { menu, animals, sizes, layouts, top, flip, auto, sound, popups, troll, show })
+    Ok(MenuParts { menu, animals, sizes, layouts, top, flip, auto, sounds, popups, troll, show })
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
@@ -323,6 +345,12 @@ fn on_menu(app: &AppHandle, id: &str) {
         }
         let _ = win.emit("animal", a);
         let _ = win.show();
+    } else if let Some(k) = id.strip_prefix("snd:") {
+        st.settings.lock().unwrap().sound_kind = k.to_string();
+        for (item, (id, _)) in p.sounds.iter().zip(SOUNDS) {
+            let _ = item.set_checked(id == k);
+        }
+        let _ = win.emit("soundkind", k);
     } else if let Some(kb) = id.strip_prefix("kb:") {
         st.settings.lock().unwrap().kb_layout = kb.to_string();
         for (item, (k, _)) in p.layouts.iter().zip(KEYBOARDS) {
@@ -342,12 +370,6 @@ fn on_menu(app: &AppHandle, id: &str) {
                 s.on_top = !s.on_top;
                 let _ = p.top.set_checked(s.on_top);
                 let _ = win.set_always_on_top(s.on_top);
-            }
-            "sound" => {
-                let mut s = st.settings.lock().unwrap();
-                s.sound = !s.sound;
-                let _ = p.sound.set_checked(s.sound);
-                let _ = win.emit("sound", s.sound);
             }
             "troll" => {
                 let mut s = st.settings.lock().unwrap();
@@ -678,10 +700,15 @@ fn main() {
             fs::create_dir_all(&dir)?;
             let path = dir.join("settings.json");
             let first_run = !path.exists();
-            let settings: Settings = fs::read_to_string(&path)
+            let mut settings: Settings = fs::read_to_string(&path)
                 .ok()
                 .and_then(|t| serde_json::from_str(&t).ok())
                 .unwrap_or_default();
+            if !settings.sound {
+                // v1.7.0 and earlier: sound switched off
+                settings.sound = true;
+                settings.sound_kind = "off".into();
+            }
 
             if drop_legacy_autostart() || first_run {
                 let _ = app.autolaunch().enable();

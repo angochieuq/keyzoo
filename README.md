@@ -31,8 +31,8 @@ Vào mục [**Releases**](../../releases/latest):
 
 - **19 con vật**:
   - 12 con giáp kiểu Việt: Tý (Chuột), Sửu (Trâu nước), Dần (Hổ), **Mão là Mèo** (không phải Thỏ), Thìn (Rồng), Tỵ (Rắn), Ngọ (Ngựa), Mùi (Dê), Thân (Khỉ), Dậu (Gà trống), Tuất (Chó vàng), Hợi (Lợn).
-  - Thêm **Gấu trúc**, **Capybara** đội trái quýt, **Thỏ**, **Cáo**, **Chim cánh cụt**, **Ếch** và **Mèo thần tài** (một tay vẫy tiền, một tay gõ phím).
-- **Của riêng từng người** (chuột phải → *Tên & màu sắc…*, lần đầu mở app sẽ tự hỏi):
+  - Thêm **Gấu trúc**, **Capybara** đội trái quýt, **Thỏ**, **Cáo**, **Chim cánh cụt**, **Ếch** và **Mèo thần tài** vàng ánh kim đeo kính đen, một tay gồng cơ bắp, một tay gõ phím.
+- **Của riêng từng người** (chuột phải → *Đặt Tên - Màu Sắc…*, lần đầu mở app sẽ tự hỏi):
   - **Tên của bạn** và **cách gọi**: anh / chị / em / bạn / sếp / 3by / ox / bx, hoặc tự ghi kiểu gì cũng được ("ox húi", "bx hơm"…). Đặt tên "Lan", chọn "Chị" thì thú cưng xưng "em" và gọi "chị Lan": *"Tay chị Lan gắn động cơ hả?"*, *"Ai làm chị Lan buồn là em cắn đó!"*.
   - **Thú cưng xưng là**: tự động, em, tui, tớ, bé.
   - **Tên thú cưng**, đeo trên thẻ vàng ở vòng cổ. Mỗi con một tên. Chữ tự co cho vừa thẻ.
@@ -44,7 +44,8 @@ Vào mục [**Releases**](../../releases/latest):
   - Trâu dậm móng chậm mà chắc, Ngựa nhấc móng phi nước đại.
   - Hổ vồ cả hai chân khi bấm Space, Rồng phun lửa khi bấm Enter, Chó càng gõ đuôi càng vẫy.
 - **Có cả con chuột máy tính**: bạn bấm chuột, thú cưng cũng bấm chuột theo, có tiếng click.
-- **Phím nảy, tiếng "cóc cóc", chữ bay lên** mỗi lần gõ.
+- **Phím nảy, chữ bay lên** mỗi lần gõ, kèm **tiếng gõ phím tự chọn** (chuột phải → *Tiếng gõ phím*): bàn phím cơ "cóc cóc", "ớ ớ", quất roi "chát!", boing, bong bóng "póc", meo meo, hoặc tắt.
+- **Quất roi**: bấm đúp vào thú cưng, nghe "chát!", thú cưng kêu "ớ ớ" và than *"Bạo lực công sở! Tui báo công đoàn đó!"* (ý tưởng từ OpenWhip; mọi âm thanh troll đều tự tạo bằng code).
 - **Mắt nhìn theo chuột**, đầu nghiêng theo.
 - **10 biểu cảm** đổi theo cách bạn làm việc:
   - đang gõ thì chăm chú
@@ -62,9 +63,10 @@ Vào mục [**Releases**](../../releases/latest):
   - chọn con vật
   - kích thước (Nhỏ / Vừa / Lớn)
   - bàn phím (65% / 108 phím, quay về phía thú cưng)
-  - tên & màu sắc
+  - đặt tên - màu sắc
   - nhắc nhở
-  - tiếng gõ phím
+  - tiếng gõ phím (chọn kiểu tiếng)
+  - tiếng troll (bấm đúp để quất roi)
   - hiện chữ khi gõ
   - luôn nằm trên cùng
   - mở cùng Windows

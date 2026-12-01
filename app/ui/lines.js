@@ -48,7 +48,7 @@ const OWN={
        'Đeo kính đen vì tương lai quá sáng!','Chốt đơn mạnh tay như cơ tay tui nè!','Gồng một cái tiền về, gồng cái nữa tiền ở lại!'],
 };
 
-/* câu dành riêng cho người dùng đã đặt tên / cách gọi (menu "Tên & màu sắc…").
+/* câu dành riêng cho người dùng đã đặt tên / cách gọi (menu "Đặt Tên - Màu Sắc…").
    {ai} = cách gọi + tên (vd "chị Lan"), {Ai} = viết hoa đầu câu, {tui}/{Tui} = thú cưng tự xưng ("em" nếu gọi anh/chị, còn lại "tui") */
 const MINE={
   any:['{Ai} đỉnh nhất công ty luôn á!','{Ai} gõ mệt chưa? {Tui} đấm lưng cho nè~','{Ai} uống nước đi, {tui} nhắc nè!',

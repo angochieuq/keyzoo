@@ -236,57 +236,67 @@ const A=[
   pattern:(a,d)=>S('M84 66 l4 6 M96 58 l3 6 M146 58 l-3 6 M158 66 l-4 6 M60 112 l6 2 M180 112 l-6 2',shade(a.fur,-.18),2),
   front:(a,d)=>d.P('M80 128 C80 110 98 106 120 106 C142 106 160 110 160 128 C160 150 144 160 120 160 C96 160 80 150 80 128Z',a.fur2)+d.E(106,121,5,3,a.line,false)+d.E(134,121,5,3,a.line,false)+
     d.C(120,44,15,'#f29a2e')+`<circle cx="114" cy="39" r="4" fill="#fff" opacity=".55"/>`+S('M120 30 L119 35',a.line,2.4)+d.P('M120 31 C124 21 136 19 141 23 C135 31 127 33 120 31Z','#6fb34f')},
- {id:'tho',chi:'Thỏ',name:'Thỏ',fur:'#f6f2ef',fur2:'#ffffff',line:'#6b5a60',accent:'#f2a9bd',head:[110,64,54],eyeY:108,mouthY:134,blush:[126,46],iris:'#7a4a5a',
+ {id:'tho',chi:'Thỏ',name:'Thỏ',fur:'#f6f2ef',fur2:'#ffffff',line:'#6b5a60',accent:'#f2a9bd',fluff:true,head:[110,64,54],eyeY:108,mouthY:134,blush:[126,46],iris:'#7a4a5a',
   speed:.55,lift:16,hold:600,
   how:'Gõ nhún nhảy',howLong:'Hai chân trước gõ nhún nhảy như đang chạy. Gặp Space thì nhảy cẫng lên, hiện ngôi sao.',
   fx:k=>k.code==='Space'?['star']:[],
   note:'Thỏ trắng tai dài hồng, mũi hồng, răng thỏ, đuôi bông.',
   tail:(a,d)=>d.C(176,200,11,'#ffffff'),
   ears:(a,d)=>both(`<g transform="rotate(-12 92 46)">${d.E(92,46,13,36,a.fur)}${d.E(92,50,6.5,25,'#f7b7c5',false)}</g>`),
-  front:(a,d)=>d.P('M114 121 Q120 116 126 121 Q120 128 114 121Z','#f08aa6')+both(S('M98 126 L74 120 M98 132 L72 134',a.line,1.8))+`<path d="M116 137 h8 v6 q-4 2 -8 0z" fill="#fff" stroke="${a.line}" stroke-width="1.6"/>`+S('M120 137 L120 143',a.line,1.2)},
- {id:'cao',chi:'Cáo',name:'Cáo',fur:'#f08a3e',fur2:'#fff4e8',line:'#6b3410',accent:'#f08a3e',fluff:true,head:[106,68,56],eyeY:104,mouthY:138,blush:[126,48],iris:'#7a4a10',
+  front:(a,d)=>S('M112 58 Q116 50 120 58 Q124 50 128 58',a.line,2.2)+d.P('M114 121 Q120 116 126 121 Q120 128 114 121Z','#f08aa6')+both(S('M98 126 L74 120 M98 132 L72 134',a.line,1.8))+`<path d="M116 137 h8 v6 q-4 2 -8 0z" fill="#fff" stroke="${a.line}" stroke-width="1.6"/>`+S('M120 137 L120 143',a.line,1.2)},
+ {id:'cao',chi:'Cáo',name:'Cáo',fur:'#f08a3e',fur2:'#fff4e8',line:'#6b3410',accent:'#f08a3e',limb:'#5a3422',fluff:true,head:[106,68,56],eyeY:104,mouthY:138,blush:[126,48],iris:'#7a4a10',
   speed:.5,
   how:'Gõ lanh lẹ, tinh ranh',howLong:'Gõ nhanh nhẹn, tinh ranh. Gặp Enter thì vẫy cái đuôi bông to.',
   fx:k=>k.code==='Enter'?['wag']:[],
   note:'Cáo cam tai nhọn chóp đen, mặt trắng, đuôi bông to chóp trắng.',
   tail:(a,d)=>`<g class="wag">${d.T('M166 198 C204 204 230 178 214 146',a.fur,16)}${d.C(214,146,10,a.fur2)}</g>`,
+  detail:(a,d)=>d.P('M100 168 L108 182 L114 170 L120 186 L126 170 L132 182 L140 168 Q120 160 100 168Z',a.fur2),
   ears:(a,d)=>both(d.P('M62 86 L60 24 L106 58 Z',a.fur)+d.P('M69 74 L67 40 L92 58Z',a.fur2,false)+d.P('M60 24 L62 42 L74 34Z','#3b2a22',false)),
-  front:(a,d)=>d.P('M62 114 Q92 112 120 126 Q148 112 178 114 Q170 154 120 162 Q70 154 62 114Z',a.fur2,false)+d.E(120,126,7,5,'#3b2a22')+`<ellipse cx="118" cy="124.5" rx="2.4" ry="1.3" fill="#fff" opacity=".7"/>`},
+  front:(a,d)=>both(d.E(98,86,6,3.6,a.fur2,false))+d.P('M62 114 Q92 112 120 126 Q148 112 178 114 Q170 154 120 162 Q70 154 62 114Z',a.fur2,false)+d.E(120,126,7,5,'#3b2a22')+`<ellipse cx="118" cy="124.5" rx="2.4" ry="1.3" fill="#fff" opacity=".7"/>`},
  {id:'canhcut',chi:'Cánh cụt',name:'Chim cánh cụt',fur:'#2c3247',fur2:'#ffffff',line:'#161a26',accent:'#f2b632',head:[110,62,52],eyeY:108,eyeDX:24,beak:'small',noArms:true,blush:[126,40],iris:'#3a4a6a',
   cp:[120,134],peck:true,pivot:152,headLift:10,headHold:170,headSpeed:.55,
   how:'Mổ bằng mỏ',howLong:'Không có tay, chỉ có vây. Chúi đầu mổ từng phím như gà, vừa mổ vừa vỗ vây lạch bạch.',
   pick:k=>[['H',0]],fx:()=>['flap'],
   note:'Chim cánh cụt lưng xanh đen, mặt trắng hình trái tim, bụng trắng to, mỏ cam nhỏ, hai vây vỗ.',
-  body:(a,d)=>`<ellipse cx="120" cy="200" rx="56" ry="46" fill="${a.fur}" stroke="${a.line}" stroke-width="3"/>`+d.E(120,208,40,36,'#ffffff',false),
+  body:(a,d)=>`<ellipse cx="120" cy="200" rx="56" ry="46" fill="${a.fur}" stroke="${a.line}" stroke-width="3"/>`+d.E(120,208,40,36,'#ffffff',false)+
+    [[106,184],[126,182],[114,196],[134,196]].map(([x,y])=>`<path d="M${x-4} ${y} l4 4 l4 -4" ${st('#d6dbe6',1.6)}/>`).join(''),
   tail:(a,d)=>d.P('M164 214 L188 222 L166 228Z',a.fur),
   ears:()=>'',
   detail:(a,d)=>both(`<g class="wing">${d.P('M82 162 C60 170 44 190 48 210 C62 206 78 190 86 174Z',a.fur)}</g>`),
   front:(a,d)=>d.P('M120 92 C108 70 72 72 72 106 C72 134 96 152 120 152 C144 152 168 134 168 106 C168 72 132 70 120 92Z',a.fur2,false)},
- {id:'ech',chi:'Ếch',name:'Ếch',fur:'#7cc86a',fur2:'#eaf6c8',line:'#2f6a2a',accent:'#7cc86a',head:[116,72,46],eyeY:72,eyeDX:36,mouthY:134,blush:[130,50],iris:'#3a6a1a',
+ {id:'ech',chi:'Ếch',name:'Ếch',fur:'#7cc86a',fur2:'#eaf6c8',line:'#2f6a2a',accent:'#7cc86a',toes:true,head:[116,72,46],eyeY:72,eyeDX:36,mouthY:134,blush:[130,50],iris:'#3a6a1a',
   speed:.45,lift:12,
   how:'Gõ bằng tay dính',howLong:'Gõ bằng bàn tay có giác bám, dính phím chắc nịch. Gặp Enter thì hiện ngôi sao.',
   fx:k=>k.code==='Enter'?['star']:[],
   note:'Ếch xanh mắt lồi trên đỉnh đầu, bụng vàng nhạt, má hồng.',
   tail:()=>'',
   ears:()=>'',
-  pattern:(a,d)=>d.E(120,150,64,20,a.fur2,false)+[[150,100],[160,114],[86,104]].map(([x,y])=>d.C(x,y,3.5,shade(a.fur,-.15),false)).join(''),
+  pattern:(a,d)=>d.E(120,150,64,20,a.fur2,false)+[[150,100],[160,114],[86,104],[104,90],[138,88]].map(([x,y])=>d.C(x,y,3.5,shade(a.fur,-.15),false)).join(''),
   /* eye bumps sit on top of the head (in front of its outline); the eyes are drawn inside them */
   front:(a,d)=>both(d.C(84,74,21,a.fur)+`<ellipse cx="84" cy="74" rx="15" ry="15" fill="#fff"/>`)+d.C(112,120,1.8,a.line,false)+d.C(128,120,1.8,a.line,false)},
- {id:'thantai',chi:'Thần tài',name:'Mèo thần tài',fur:'#f5c53a',fur2:'#ffe28a',line:'#8a5a10',accent:'#e8463a',head:[108,64,54],eyeY:106,mouthY:132,iris:'#6a4a10',oneArm:'R',shades:true,
+ {id:'thantai',chi:'Thần tài',name:'Mèo thần tài',fur:'#f6c445',fur2:'#ffe08a',line:'#8f5a0c',accent:'#e8463a',head:[108,66,54],eyeY:106,mouthY:134,blush:[124,48],iris:'#6a4a10',oneArm:'R',shades:true,bib:true,
   speed:.4,
-  how:'Một tay gồng, một tay gõ',howLong:'Tay trái gồng cơ bắp to đùng hút tài lộc, tay phải gõ phím. Đeo kính đen chất chơi. Gặp Enter thì hiện ngôi sao.',
+  how:'Một tay gồng, một tay gõ',howLong:'Tay trái gồng cơ bắp to đùng hút tài lộc, tay phải gõ phím. Đeo kính đen chất chơi, yếm đỏ chuông vàng. Gặp Enter thì hiện ngôi sao.',
   pick:k=>[['R',0]],fx:k=>k.code==='Enter'?['star']:[],
-  note:'Mèo thần tài vàng, tai đỏ, kính đen, tay trái gồng cơ bắp (theo ảnh mẫu troll).',
-  tail:(a,d)=>d.T('M166 200 C200 206 220 186 212 162',a.fur,9),
-  ears:(a,d)=>both(d.P('M64 86 L68 34 L106 58 Z',a.fur)+d.P('M73 74 L75 47 L95 60Z','#e03a2e',false)),
-  /* flexing arm: upper arm out to the side with a big bicep, forearm straight up, fist on top; pumps a little (class "beckon") */
-  detail:(a,d)=>{const sh=shade(a.fur,-.25);return `<g class="beckon">`+
-    d.P('M12 170 C6 132 14 98 22 80 L50 82 C52 108 48 138 42 166 Z',a.fur)+
-    d.P('M18 178 C12 150 28 124 54 124 C72 126 82 144 84 164 C84 180 72 190 56 190 L30 190 C22 188 18 184 18 178Z',a.fur)+
-    S('M34 140 Q48 132 62 140 M26 112 Q34 106 44 112',sh,2.2)+
-    d.P('M14 84 C10 64 20 48 36 48 C54 48 60 62 56 82 C46 90 24 90 14 84Z',a.fur)+
-    S('M22 60 Q27 55 32 60 M31 57 Q36 52 41 57 M40 59 Q45 54 50 60',a.line,2)+`</g>`;},
-  front:(a,d)=>d.P('M114 120 L126 120 L120 127Z','#e03a2e')+both(S('M96 126 L70 120 M96 132 L68 135',a.line,1.8))},
+  note:'Mèo thần tài vàng ánh kim, tai đỏ, kính đen, yếm đỏ chuông vàng, tay trái gồng cơ bắp (theo ảnh mẫu troll).',
+  tail:(a,d)=>d.T('M166 200 C200 206 222 186 214 160',a.fur,10)+d.P('M206 164 C210 150 222 150 222 162Z','#e03a2e'),
+  ears:(a,d)=>both(d.P('M62 88 L64 32 L108 58 Z',a.fur)+d.P('M71 76 L72 46 L96 60Z','#e03a2e',false)+S('M70 64 L80 60',shade('#e03a2e',.3),1.6)),
+  /* metallic shine on the head */
+  pattern:(a,d)=>`<ellipse cx="88" cy="70" rx="22" ry="10" fill="#fff" opacity=".45" transform="rotate(-24 88 70)"/><circle cx="110" cy="62" r="3" fill="#fff" opacity=".7"/>`+
+    S('M118 54 L118 64 M110 56 L112 64 M126 56 L124 64',shade(a.fur,-.22),2.2),
+  /* the flexing arm: forearm up, fist on top, upper arm with a big bicep out to the side, shoulder joining the body.
+     Gold gradient + dark muscle lines + white shine; pumps a little (class "beckon") */
+  detail:(a,d)=>{const dk=shade(a.fur,-.32),g='url(#ttGold)',P=(path)=>`<path d="${path}" fill="${g}" stroke="${a.line}" stroke-width="3" stroke-linejoin="round"/>`;
+    return `<defs><linearGradient id="ttGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".45" stop-color="${a.fur}"/><stop offset="1" stop-color="#cf8f16"/></linearGradient></defs><g class="beckon"><g transform="translate(-2 -16)">`+
+    P('M16 172 C8 138 12 106 20 86 C28 80 46 80 54 86 C58 106 56 138 50 170 Z')+
+    S('M26 100 Q32 124 28 152 M46 98 Q42 120 44 144',dk,2.2)+S('M17 112 Q15 132 19 154','#fff',2.6)+
+    P('M10 88 C4 68 14 50 32 48 C52 46 62 60 60 82 C50 92 22 94 10 88Z')+
+    [[18,54],[29,48],[41,48],[52,54]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7.5" fill="${g}" stroke="${a.line}" stroke-width="2.6"/>`).join('')+
+    S('M23 62 L23 76 M34 58 L34 75 M46 60 L46 76',dk,1.8)+S('M12 80 C22 74 42 76 50 84',a.line,2.4)+`<path d="M22 52 q4 -4 9 -3" ${st('#fff',2)} opacity=".8"/>`+
+    P('M14 188 C6 160 18 130 46 124 C70 120 86 134 92 154 C96 172 86 190 64 194 L32 196 C22 196 16 194 14 188Z')+
+    S('M38 140 Q58 128 80 142',dk,2.6)+S('M26 186 Q48 192 72 188',dk,2.2)+S('M30 134 Q46 124 62 128','#fff',3.2)+
+    `<ellipse cx="88" cy="166" rx="16" ry="22" fill="${g}" stroke="${a.line}" stroke-width="3"/>`+S('M82 150 Q90 162 86 178',dk,2)+`</g></g>`;},
+  front:(a,d)=>d.E(120,128,24,15,a.fur2,false)+d.P('M115 119 Q120 116 125 119 L120 125Z','#e03a2e')+both(S('M98 126 L72 120 M98 132 L70 136',a.line,1.8))},
 ];
 
 function rig(a){
@@ -302,6 +312,8 @@ function pawShape(a){
   if(a.wings) return `<ellipse rx="15" ry="9.5" fill="${a.fur}" stroke="${a.line}" stroke-width="3"/>`+S('M-9 -2 L-4 6 M-2 -4 L3 6 M5 -3 L9 4',shade(a.fur,-.3),1.8);
   let s=`<ellipse rx="13" ry="9.5" fill="${a.limb||a.fur}" stroke="${a.line}" stroke-width="3"/>`;
   if(a.hoof) return s+`<path d="M-12 1 Q0 14 12 1 Q6 8 0 8 Q-6 8 -12 1Z" fill="${a.hoof}"/>`+S('M0 3 L0 9',a.line,1.8);
+  /* frog: three round sticky finger pads on the front edge */
+  if(a.toes) return s+[-7,0,7].map(x=>`<circle cx="${x}" cy="6.5" r="3.4" fill="${shade(a.fur,.25)}" stroke="${a.line}" stroke-width="1.6"/>`).join('');
   if(a.claw) return s+[-6,0,6].map(x=>`<path d="M${x-2} 6 L${x} 11 L${x+2} 6Z" fill="#fff" stroke="${a.line}" stroke-width="1.2"/>`).join('');
   return s+[[-6,-1.5],[0,-3.4],[6,-1.5]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.2" fill="#f4a6b8"/>`).join('')+`<ellipse cx="0" cy="3.2" rx="4.6" ry="3" fill="#f4a6b8"/>`;
 }
@@ -373,10 +385,22 @@ function fluff(a,outlineOnly){
 }
 function collar(a){
   if(a.noCollar) return '';
+  if(a.bib) return bib(a);
   const [hy,hrx,hry]=a.head,y=hy+hry-6;
   /* a name tag can hang off-centre (tagDX) when something covers the middle, e.g. the goat's beard; it stays on the band */
   const tx=a.tag&&a.tagDX?120+a.tagDX:120,t=(tx-120+hrx*.6)/(hrx*1.2);
   return collarBand(a,[120-hrx*.6,y],[120,y+20],[120+hrx*.6,y],[tx,y+40*t*(1-t)+7]);
+}
+/* lucky-cat bib: red cloth with gold trim and flowers, a big gold bell in the middle */
+function bib(a){
+  const [hy,hrx,hry]=a.head,y=hy+hry-10,L=120-hrx*.66,R=120+hrx*.66,gold='#f2c14e',dk=shade(gold,-.45);
+  const cloth=`M${L} ${y} Q120 ${y+16} ${R} ${y} L${R-8} ${y+14} Q120 ${y+44} ${L+8} ${y+14} Z`;
+  const flower=(x,fy)=>[0,72,144,216,288].map(r=>`<ellipse cx="${x}" cy="${fy-2.6}" rx="1.8" ry="2.6" fill="${gold}" transform="rotate(${r} ${x} ${fy})"/>`).join('')+`<circle cx="${x}" cy="${fy}" r="1.2" fill="#fff6d0"/>`;
+  const by=y+24;
+  return `<path d="${cloth}" fill="#d63a30" stroke="${a.line}" stroke-width="3" stroke-linejoin="round"/>`+
+    `<path d="M${L+6} ${y+8} Q120 ${y+30} ${R-6} ${y+8}" ${st(gold,2.4)}/>`+flower(L+22,y+14)+flower(R-22,y+14)+flower(120,y+36)+
+    (a.tag?nameTag(a,[120,by+4],a.tag):
+    `<circle cx="120" cy="${by}" r="11" fill="${gold}" stroke="${a.line}" stroke-width="2.6"/><path d="M109 ${by-1} H131" ${st(dk,2)}/><path d="M120 ${by+2} V${by+10}" ${st(dk,2)}/><circle cx="120" cy="${by+4}" r="2.4" fill="${dk}"/><circle cx="115" cy="${by-5}" r="2.4" fill="#fff" opacity=".8"/>`);
 }
 /* red band A→(ctrl C)→B with a gold coin (square hole) at K */
 function collarBand(a,A,C,B,K){
@@ -423,6 +447,7 @@ function art(a,ex,opt={}){
     ${a.fluff?fluff(a):''}
     ${head} fill="${grad}" stroke="${a.line}" stroke-width="3"/>
     ${a.pattern?`<g clip-path="url(#${id})">${a.pattern(a,d)}</g>${head} fill="none" stroke="${a.line}" stroke-width="3"/>`:''}
+    <g clip-path="url(#${id})"><ellipse cx="${120-hrx*.42}" cy="${hy-hry*.5}" rx="${hrx*.34}" ry="${hry*.18}" transform="rotate(-28 ${120-hrx*.42} ${hy-hry*.5})" fill="#fff" opacity="${a.shine??.32}"/></g>
     ${a.fluff?fluff(a,true):''}
     ${a.front(a,d)}<g class="face">${face(a,ex,opt.anim)}</g>
   </g></g></g>
