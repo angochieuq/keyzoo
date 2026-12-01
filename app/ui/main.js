@@ -384,7 +384,7 @@ document.getElementById('skip').addEventListener('click',()=>closeSetup(false));
 const EVERY=[0,20,30,45,60,90,120],RKEYS=['water','stand','eyes','custom'];
 const $remind=document.getElementById('remind'),$rtext=document.getElementById('rtext');
 const $wend=document.getElementById('wend');
-let rem={water:60,stand:0,eyes:0,custom:0,text:'',work_end:'17:30'},due={},rdraft=null,offDone={};
+let rem={water:60,stand:120,eyes:30,custom:0,text:'',work_end:'18:00'},due={},rdraft=null,offDone={};
 function setReminders(r){
   rem={...rem,...(r||{})};const now=Date.now();
   for(const k of RKEYS)due[k]=rem[k]?now+rem[k]*60000:0;

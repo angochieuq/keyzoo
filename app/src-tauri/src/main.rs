@@ -65,7 +65,13 @@ struct Remind {
 }
 impl Default for Remind {
     fn default() -> Self {
-        Self { water: 60, stand: 0, eyes: 0, custom: 0, text: String::new(), work_end: "17:30".into() }
+        Self { water: 60, stand: 120, eyes: 30, custom: 0, text: String::new(), work_end: "18:00".into() }
+    }
+}
+impl Remind {
+    /// the defaults of v1.7.0–1.7.6, i.e. reminders nobody has touched yet
+    fn is_old_default(&self) -> bool {
+        (self.water, self.stand, self.eyes, self.custom, self.text.as_str(), self.work_end.as_str()) == (60, 0, 0, 0, "", "17:30")
     }
 }
 
@@ -789,6 +795,9 @@ fn main() {
                 .ok()
                 .and_then(|t| serde_json::from_str(&t).ok())
                 .unwrap_or_default();
+            if settings.remind.is_old_default() {
+                settings.remind = Remind::default(); // untouched reminders move to the new defaults
+            }
             if !settings.sound {
                 // v1.7.0 and earlier: sound switched off
                 settings.sound = true;

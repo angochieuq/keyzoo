@@ -40,7 +40,7 @@ Vào mục [**Releases**](../../releases/latest):
   - **Tên thú cưng**, đeo trên thẻ vàng ở vòng cổ. Mỗi con một tên. Chữ tự co cho vừa thẻ.
   - **Màu bàn phím** và **màu vòng cổ**, xem trước ngay khi bấm.
 - **Hai kiểu bàn phím** như KuroCat: **65%** gọn hoặc **108 phím** đầy đủ có cụm số. Mỗi kiểu đều **xoay ngược được** cho bàn phím quay về phía thú cưng (chuột phải → *Bàn phím*).
-- **Nhắc nhở** (chuột phải → *Nhắc nhở…*) hiện thành ô thông báo to có chuông, chờ bạn bấm "Xong rồi" hoặc "Nhắc lại sau 5 phút": uống nước (mặc định mỗi 60 phút), đứng dậy vận động, cho mắt nghỉ, một lời nhắc tự ghi, và **giờ tan làm**: trước 5 phút báo *"Còn 5 phút nữa là rời xa tư bản, chuẩn bị đi!"*, đúng giờ thì *"Hết giờ làm rồi, xủi lẹ đi!"*. Bạn rời máy thì thú cưng chờ bạn quay lại mới nhắc.
+- **Nhắc nhở** (chuột phải → *Nhắc nhở…*) hiện thành ô thông báo to có chuông, chờ bạn bấm "Xong rồi" hoặc "Nhắc lại sau 5 phút": uống nước (mặc định mỗi 60 phút), cho mắt nghỉ (30 phút), đứng dậy vận động (120 phút), một lời nhắc tự ghi, và **giờ tan làm**: trước 5 phút báo *"Còn 5 phút nữa là rời xa tư bản, chuẩn bị đi!"*, đúng giờ thì *"Hết giờ làm rồi, xủi lẹ đi!"*. Bạn rời máy thì thú cưng chờ bạn quay lại mới nhắc.
 - **Gõ phím theo bản tính**: con vật gõ đúng phím bạn bấm.
   - Gà mổ bằng mỏ, Rắn chọt bằng đuôi thon nhọn, Khỉ quơ đuôi bấm phím xa.
   - Trâu dậm móng chậm mà chắc, Ngựa nhấc móng phi nước đại.
