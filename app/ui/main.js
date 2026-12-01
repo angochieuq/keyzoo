@@ -41,6 +41,34 @@ function play(name,vol=.55,rate=1){
   const s=actx.createBufferSource(),g=actx.createGain();
   s.buffer=buf[name];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(actx.destination);s.start();
 }
+/* ---- troll sound effects, synthesised with Web Audio (no recordings): whip crack, cartoon "ớ ớ", boing ---- */
+let trollOn=true,noise=null;
+function sfx(name,vol=1){
+  if(!trollOn||!actx)return;
+  if(actx.state==='suspended')actx.resume().catch(()=>{});
+  if(!noise){noise=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+  const t=actx.currentTime,out=actx.createGain();out.gain.value=vol;out.connect(actx.destination);
+  const env=(node,at,peak,attack,decay)=>{const g=actx.createGain();g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(peak,at+attack);g.gain.exponentialRampToValueAtTime(.0001,at+attack+decay);node.connect(g).connect(out);return g;};
+  const hiss=(at,dur,f0,f1,q,peak,attack)=>{const n=actx.createBufferSource(),f=actx.createBiquadFilter();n.buffer=noise;f.type='bandpass';f.Q.value=q;
+    f.frequency.setValueAtTime(f0,at);f.frequency.exponentialRampToValueAtTime(f1,at+dur);n.connect(f);env(f,at,peak,attack,dur-attack);n.start(at);n.stop(at+dur+.05);};
+  if(name==='whip'){ // swoosh through the air, then the crack
+    hiss(t,.16,500,3500,1.2,.18,.12);
+    hiss(t+.15,.06,2500,6000,.7,.9,.004);
+    hiss(t+.15,.12,900,300,1.5,.35,.003);
+  }else if(name==='oo'){ // two rising "ớ" syllables: a buzzy voice through two vowel formants
+    for(const at of [t,t+.24]){
+      const o=actx.createOscillator(),f1=actx.createBiquadFilter(),f2=actx.createBiquadFilter(),mix=actx.createGain();
+      o.type='sawtooth';o.frequency.setValueAtTime(210,at);o.frequency.exponentialRampToValueAtTime(330,at+.17);
+      f1.type='bandpass';f1.frequency.value=560;f1.Q.value=7;f2.type='bandpass';f2.frequency.value=1150;f2.Q.value=9;
+      o.connect(f1).connect(mix);o.connect(f2).connect(mix);env(mix,at,.9,.03,.16);o.start(at);o.stop(at+.22);
+    }
+  }else if(name==='boing'){ // spring: pitch jumps up and wobbles down
+    const o=actx.createOscillator(),lfo=actx.createOscillator(),depth=actx.createGain();
+    o.type='sine';o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(520,t+.06);o.frequency.exponentialRampToValueAtTime(260,t+.5);
+    lfo.frequency.value=16;depth.gain.setValueAtTime(70,t);depth.gain.exponentialRampToValueAtTime(1,t+.5);lfo.connect(depth).connect(o.frequency);
+    env(o,t,.35,.01,.5);o.start(t);lfo.start(t);o.stop(t+.6);lfo.stop(t+.6);
+  }
+}
 function clickFor(code){
   if(code==='Mouse')play('mouse_down0',.6);
   else if(code==='Space')play(pick(['space0','space1']));
@@ -52,7 +80,7 @@ function clickFor(code){
 /* ---- speech bubble ---- */
 const GAP=20000,cd={};let lastSay=0;
 /* cat = category (own cooldown below); force = reply to a direct action (pet, drag, wake) */
-const CD={remind:0,much:180000,long:1500000,bs:45000,enter:120000,rand:420000,sleep:0,wake:0,pet:1200,drag:4000,greet:0,time:0,
+const CD={whip:0,remind:0,much:180000,long:1500000,bs:45000,enter:120000,rand:420000,sleep:0,wake:0,pet:1200,drag:4000,greet:0,time:0,
   copy:90000,paste:90000,undo:60000,save:120000,alttab:120000,shot:60000,caps:120000,idle:0,morning:0,fast:240000};
 /* ---- who the pet is talking to (menu "Tên & màu sắc…"): name, how to call them, colours ---- */
 let me={name:'',call:'bạn',self:'',kb:'',collar:'',pets:{}};
@@ -209,9 +237,9 @@ function mood(code){
   else if(code==='Backspace'){
     bs=bs.filter(t=>now-t<3000);bs.push(now);
     if(bs.length>=6){flash('cry',1400);say('bs',pick(LINES.bs));}
-    else if(bs.length>=4){flash('grumpy',1100);say('bs',pick(LINES.bs));}
+    else if(bs.length>=4){flash('grumpy',1100);if(say('bs',pick(LINES.bs)))sfx('oo',.8);}
   }
-  else if(code==='Enter'&&now>exUntil){flash('happy',700);if(Math.random()<.12)say('enter',pick(LINES.enter));}
+  else if(code==='Enter'&&now>exUntil){flash('happy',700);if(Math.random()<.12&&say('enter',pick(LINES.enter)))sfx('boing',.7);}
   const burst=keys.filter(t=>now-t<5000).length;
   if(keys.length>200&&say('much',pick(LINES.much)))flash('grumpy',1500);
   else if(burst>40&&say('fast',pick(LINES.fast)))flash('surprised',1300);
@@ -247,6 +275,12 @@ $pet.addEventListener('mousedown',e=>{if(e.button===0)down={x:e.screenX,y:e.scre
 window.addEventListener('mousemove',e=>{
   if(down&&Math.abs(e.screenX-down.x)+Math.abs(e.screenY-down.y)>4){down=null;flash('surprised',1200);say('drag',pick(LINES.drag),{force:true});win.startDragging();}
 });
+/* double-click = crack the whip (idea from OpenWhip): the pet yelps and gets back to work */
+$pet.addEventListener('dblclick',()=>{
+  sfx('whip');setTimeout(()=>sfx('oo'),260);
+  flash('cry',1600);say('whip',pick(LINES.whip),{force:true,ms:3200});
+  els.svg.classList.remove('shake');void els.svg.getBoundingClientRect();els.svg.classList.add('shake');
+});
 window.addEventListener('mouseup',()=>{
   if(!down)return;down=null;lastPet=Date.now();
   flash(Math.random()<.5?'love':'shy',1600);
@@ -257,7 +291,7 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
 
 (async()=>{
   const s=await invoke('get_settings');
-  soundOn=s.sound!==false;popupsOn=s.popups!==false;
+  soundOn=s.sound!==false;popupsOn=s.popups!==false;trollOn=s.troll!==false;
   me={name:s.name||'',call:s.call||'bạn',self:s.selfcall||'',kb:s.kb||'',collar:s.collar||'',pets:s.pets||{}};
   layoutKeys(s.kb_layout,s.flip);setReminders(s.remind);
   cur=A.find(a=>a.id===s.animal)||A[3];
@@ -274,6 +308,7 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
   await listen('click',()=>{if($setup.hidden)press('Mouse');});
   await listen('cursor',e=>{mouse=e.payload;hitTest(mouse);});
   await listen('sound',e=>{soundOn=!!e.payload;});
+  await listen('troll',e=>{trollOn=!!e.payload;});
   await listen('popups',e=>{popupsOn=!!e.payload;});
   await listen('animal',e=>{
     cur=A.find(a=>a.id===e.payload)||cur;mount();flash('happy',1200);

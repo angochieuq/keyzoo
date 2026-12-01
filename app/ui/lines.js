@@ -4,7 +4,7 @@
 /* tiếng kêu riêng của từng con */
 const SOUND={ty:'Chít chíttttt~',suu:'Nghé ọọọọ~',dan:'Grừuuuuu~',mao:'Meowwwwww~',thin:'Gràoooooo~',ty2:'Xìiiiiiii~',
   ngo:'Hí híiiiii~',mui:'Be beeeeee~',than:'Uki ukiiii~',dau:'Ò ó oooooo~',tuat:'Gâu gâuuuuu~',hoi:'Ụt ịttttttt~',
-  panda:'Ưm ưmmmmm~',capy:'Chilllll~',tho:'Hí hí, nhảy nhảy~',cao:'Ring ding ding~',canhcut:'Lạch bạch lạch bạch~',ech:'Ộp ộp ộppp~',thantai:'Meo meo, tiền vô như nước~'};
+  panda:'Ưm ưmmmmm~',capy:'Chilllll~',tho:'Hí hí, nhảy nhảy~',cao:'Ring ding ding~',canhcut:'Lạch bạch lạch bạch~',ech:'Ộp ộp ộppp~',thantai:'Gồng lên nàoooo~ tiền về!'};
 
 /* câu riêng theo tính cách từng con (nói ngẫu nhiên lúc đang gõ) */
 const OWN={
@@ -44,8 +44,8 @@ const OWN={
        'Trượt bụng một cái là tới giờ về!','Ở đây nóng quá, bật lạnh thêm đi!','Tui không bay được nhưng gõ được!'],
   ech:['Ộp ộp! Bắt được con bug rồi!','Ngồi đáy giếng mà gõ phím nè!','Trời mưa là tui vui nhất!',
        'Nhảy qua deadline một phát!','Tui ăn bug thay cơm đó!','Ộp… làm xong việc chưa mà ngồi đây?'],
-  thantai:['Vẫy tay một cái, tiền về một đống!','Gõ đi, gõ nữa đi, lương tăng tới nơi!','Tui vẫy khách vô, bạn chốt đơn nha!',
-       'Hôm nay ngày đẹp, chốt deal là trúng!','Mèo thần tài phù hộ, không bị trừ lương!','Tiền vô như nước, tiền ra nhỏ giọt như cà phê phin!'],
+  thantai:['Tay to vầy là để bê tiền đó!','Gym xong rồi, giờ lụm tiền thôi!','Ai trả lương trễ, tui cho ăn một cú!',
+       'Đeo kính đen vì tương lai quá sáng!','Chốt đơn mạnh tay như cơ tay tui nè!','Gồng một cái tiền về, gồng cái nữa tiền ở lại!'],
 };
 
 /* câu dành riêng cho người dùng đã đặt tên / cách gọi (menu "Tên & màu sắc…").
@@ -78,6 +78,10 @@ const REMIND={
        'Xủi thôi {ai}! Việc chưa xong thì mai tính!','Tắt máy, đi về, ăn cơm, nằm lướt điện thoại thôi {ai}!',
        'Giờ này còn ngồi đây là sếp tưởng {ai} thích OT đó nha!','Chuông tan ca reo rồi {ai} ơi, chạy ngay kẻo sếp gọi lại!'],
 };
+
+/* bị quất roi (bấm đúp vào thú cưng) */
+const WHIP=['Á! Đánh tui chi vậy?!','Ớ ớ… tui gõ nhanh liền nè!','Dạ dạ, tui làm liền, đừng đánh!','Bạo lực công sở! Tui báo công đoàn đó!',
+  'Đau! Mà thôi, tui làm tiếp…','Quất nữa là tui nghỉ việc luôn á!','Tư bản bóc lột thú cưng!','Ớ! Tui có làm gì đâu mà!'];
 
 const LINES={
   much:['Gõ ít thôi!','Gõ gì mà như đánh trống trận vậy?','Bàn phím nó cũng biết đau đó nha!','Từ từ thôi, deadline chứ có phải cháy nhà đâu!',
@@ -158,3 +162,4 @@ const MORE={
   morning:['Sáng rồi, xin vía một ngày ít deadline!'],
 };
 for(const k in MORE)LINES[k].push(...MORE[k]);
+LINES.whip=WHIP;

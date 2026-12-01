@@ -70,6 +70,8 @@ struct Settings {
     sound: bool,
     /// float each pressed key's label above the keyboard
     popups: bool,
+    /// synthesised troll sounds (whip on double-click, "ớ ớ", boing)
+    troll: bool,
     /// the user's name, how the pet calls them (anh / chị / sếp / 3by / anything typed) and itself ("" = automatic)
     name: String,
     call: String,
@@ -96,6 +98,7 @@ impl Default for Settings {
             pos: None,
             sound: true,
             popups: true,
+            troll: true,
             name: String::new(),
             call: "bạn".into(),
             selfcall: String::new(),
@@ -120,6 +123,7 @@ struct MenuParts {
     auto: CheckMenuItem<Wry>,
     sound: CheckMenuItem<Wry>,
     popups: CheckMenuItem<Wry>,
+    troll: CheckMenuItem<Wry>,
     show: MenuItem<Wry>,
 }
 
@@ -272,6 +276,7 @@ fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<M
     let auto = CheckMenuItemBuilder::with_id("auto", "Mở cùng Windows").checked(autostart).build(app)?;
     let sound = CheckMenuItemBuilder::with_id("sound", "Tiếng gõ phím").checked(s.sound).build(app)?;
     let popups = CheckMenuItemBuilder::with_id("popups", "Hiện chữ khi gõ").checked(s.popups).build(app)?;
+    let troll = CheckMenuItemBuilder::with_id("troll", "Tiếng troll (bấm đúp để quất roi)").checked(s.troll).build(app)?;
     let profile = MenuItemBuilder::with_id("profile", "Tên & màu sắc…").build(app)?;
     let remind = MenuItemBuilder::with_id("remind", "Nhắc nhở…").build(app)?;
     let flip = CheckMenuItemBuilder::with_id("flip", "Quay về phía thú cưng").checked(s.flip).build(app)?;
@@ -295,13 +300,14 @@ fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<M
         .separator()
         .item(&sound)
         .item(&popups)
+        .item(&troll)
         .item(&top)
         .item(&auto)
         .separator()
         .item(&show)
         .item(&quit)
         .build()?;
-    Ok(MenuParts { menu, animals, sizes, layouts, top, flip, auto, sound, popups, show })
+    Ok(MenuParts { menu, animals, sizes, layouts, top, flip, auto, sound, popups, troll, show })
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
@@ -342,6 +348,12 @@ fn on_menu(app: &AppHandle, id: &str) {
                 s.sound = !s.sound;
                 let _ = p.sound.set_checked(s.sound);
                 let _ = win.emit("sound", s.sound);
+            }
+            "troll" => {
+                let mut s = st.settings.lock().unwrap();
+                s.troll = !s.troll;
+                let _ = p.troll.set_checked(s.troll);
+                let _ = win.emit("troll", s.troll);
             }
             "popups" => {
                 let mut s = st.settings.lock().unwrap();
@@ -533,7 +545,7 @@ mod key_hook {
     use tauri::{AppHandle, Emitter};
     use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, GetMessageW, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, KBDLLHOOKSTRUCT,
+        CallNextHookEx, GetMessageW, PeekMessageW, PostThreadMessageW, PM_NOREMOVE, SetWindowsHookExW, UnhookWindowsHookEx, KBDLLHOOKSTRUCT,
         LLKHF_INJECTED, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_APP, WM_KEYDOWN, WM_KEYUP,
         WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_SYSKEYUP,
     };
@@ -544,8 +556,12 @@ mod key_hook {
     const PAUSE: u32 = WM_APP + 1;
     const RESUME: u32 = WM_APP + 2;
     static THREAD: AtomicU32 = AtomicU32::new(0);
+    /// wanted state, read by the hook thread when it starts: the page can ask for a pause (first-run card)
+    /// before that thread is running, and such a request must not be lost
+    static PAUSED: AtomicBool = AtomicBool::new(false);
     pub fn pause(on: bool) {
-        let t = THREAD.load(Ordering::Relaxed);
+        PAUSED.store(on, Ordering::SeqCst);
+        let t = THREAD.load(Ordering::SeqCst);
         if t != 0 {
             unsafe { PostThreadMessageW(t, if on { PAUSE } else { RESUME }, 0, 0) };
         }
@@ -603,16 +619,19 @@ mod key_hook {
         });
         // the hook lives on its own thread, which must pump messages for Windows to call it
         std::thread::spawn(|| unsafe {
-            THREAD.store(GetCurrentThreadId(), Ordering::Relaxed);
-            let kb_hook = || SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), std::ptr::null_mut(), 0);
-            let mut kb = kb_hook();
-            SetWindowsHookExW(WH_MOUSE_LL, Some(on_mouse), std::ptr::null_mut(), 0);
             let mut msg: MSG = std::mem::zeroed();
+            PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE); // create the queue before anyone posts to it
+            THREAD.store(GetCurrentThreadId(), Ordering::SeqCst);
+            let kb_hook = || SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), std::ptr::null_mut(), 0);
+            let mut kb = if PAUSED.load(Ordering::SeqCst) { std::ptr::null_mut() } else { kb_hook() };
+            SetWindowsHookExW(WH_MOUSE_LL, Some(on_mouse), std::ptr::null_mut(), 0);
             while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
-                if msg.message == PAUSE && !kb.is_null() {
+                // act on the latest wanted state, not on the message order
+                let want = PAUSED.load(Ordering::SeqCst);
+                if (msg.message == PAUSE || msg.message == RESUME) && want && !kb.is_null() {
                     UnhookWindowsHookEx(kb);
                     kb = std::ptr::null_mut();
-                } else if msg.message == RESUME && kb.is_null() {
+                } else if (msg.message == PAUSE || msg.message == RESUME) && !want && kb.is_null() {
                     DOWN.iter().for_each(|d| d.store(false, Ordering::Relaxed)); // key-ups were missed while paused
                     kb = kb_hook();
                 }

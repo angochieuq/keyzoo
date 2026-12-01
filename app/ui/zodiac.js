@@ -45,9 +45,11 @@ const KEYS=[],KMAP={},LETTERS=[],HOME={};let KIND='65',FLIP=false;
 /* kind = '65' | '108'; flip = turned 180° to face the animal (KuroCat's "facing the cat" view): the row nearest the
    animal is Space and labels read upside down for the viewer; a key mirrors to column W-c-u and row R-r-tall */
 function layoutKeys(kind=KIND,flip=FLIP){
-  KIND=KBS[kind]?kind:'65';FLIP=!!flip;const L=KBS[KIND];U=L.U;KX=L.KX;KR=L.rows.length;
+  KIND=KBS[kind]?kind:'65';FLIP=!!flip;const L=KBS[KIND];U=L.U;KR=L.rows.length;
   KEYS.length=0;for(const c in KMAP)delete KMAP[c];KW=0;
   L.rows.forEach((row,r)=>{let c=0;row.forEach(([code,label,u,t,tall=1])=>{if(code)KEYS.push({code,label,t,r,c,u,tall});c+=u;});KW=Math.max(KW,c);});
+  /* turned around: the board is mirrored across the scene (x → 300-x) and the mouse goes to the left */
+  KX=FLIP?300-L.KX-KW*U:L.KX;MOUSE.cx=FLIP?13:287;
   for(const k of KEYS){const c=FLIP?KW-k.c-k.u:k.c,r=FLIP?KR-k.r-k.tall:k.r;
     k.x=KX+c*U+.8;k.y=KY+r*U*YS+.6;k.w=k.u*U-1.6;k.h=k.tall*U*YS-1.2;k.cx=k.x+k.w/2;k.cy=k.y+k.h/2;KMAP[k.code]=k;}
   KMAP.MetaRight=KMAP.MetaRight||KMAP.MetaLeft;KMAP.NumpadEnter=KMAP.NumpadEnter||KMAP.Enter;KMAP.Mouse=MOUSE;
@@ -70,9 +72,10 @@ function keyboard(a,down){
       (k.label?`<text x="${one?k.cx:k.x+2.6*z}" y="${(k.y+5.4*z).toFixed(2)}" font-size="${((k.label.length>2?3.6:4.4)*z).toFixed(2)}" font-family="Segoe UI,system-ui,sans-serif" font-weight="600" fill="${ink}" ${one?'text-anchor="middle"':''}>${k.label}</text>`:'')+
       (k.code==='KeyF'||k.code==='KeyJ'?`<rect x="${k.cx-2*z}" y="${k.y+k.h-4.4*z}" width="${4*z}" height=".9" rx=".45" fill="${ink}" opacity=".6"/>`:'')+(FLIP?'</g>':'')+`</g></g>`;}
   const m=MOUSE;
-  s+=S(`M${KX+w-12} ${KY-6} C${KX+w-8} ${KY-18} ${m.cx} ${KY-14} ${m.cx} ${m.cy-12}`,'#24202f',1.6)+
+  /* cable leaves the button end: top when the desk faces the viewer, bottom when it is turned toward the animal */
+  s+=S(FLIP?`M${m.cx} ${m.cy+12} C${m.cx} ${KY+h+10} ${KX+4} ${KY+h+12} ${KX+12} ${KY+h}`:`M${KX+w-12} ${KY-6} C${KX+w-8} ${KY-18} ${m.cx} ${KY-14} ${m.cx} ${m.cy-12}`,'#24202f',1.6)+
     `<ellipse cx="${m.cx}" cy="${m.cy+12}" rx="11" ry="3" fill="#000" opacity=".15"/>`+
-    `<g class="key" data-code="Mouse"><g class="top"><ellipse cx="${m.cx}" cy="${m.cy}" rx="10" ry="13" fill="#ece5d8" stroke="#24202f" stroke-width="2"/>`+
+    `<g class="key" data-code="Mouse"><g class="top"${FLIP?` transform="rotate(180 ${m.cx} ${m.cy})"`:''}><ellipse cx="${m.cx}" cy="${m.cy}" rx="10" ry="13" fill="#ece5d8" stroke="#24202f" stroke-width="2"/>`+
     `<path d="M${m.cx-9.6} ${m.cy-3} Q${m.cx} ${m.cy-1} ${m.cx+9.6} ${m.cy-3} M${m.cx} ${m.cy-12.8} L${m.cx} ${m.cy-2}" ${st('#5e5868',1.2)}/>`+
     `<rect x="${m.cx-1.6}" y="${m.cy-10}" width="3.2" height="5" rx="1.6" fill="${acc}"/></g></g>`;
   return s+'</g>';
@@ -249,35 +252,41 @@ const A=[
   tail:(a,d)=>`<g class="wag">${d.T('M166 198 C204 204 230 178 214 146',a.fur,16)}${d.C(214,146,10,a.fur2)}</g>`,
   ears:(a,d)=>both(d.P('M62 86 L60 24 L106 58 Z',a.fur)+d.P('M69 74 L67 40 L92 58Z',a.fur2,false)+d.P('M60 24 L62 42 L74 34Z','#3b2a22',false)),
   front:(a,d)=>d.P('M62 114 Q92 112 120 126 Q148 112 178 114 Q170 154 120 162 Q70 154 62 114Z',a.fur2,false)+d.E(120,126,7,5,'#3b2a22')+`<ellipse cx="118" cy="124.5" rx="2.4" ry="1.3" fill="#fff" opacity=".7"/>`},
- {id:'canhcut',chi:'Cánh cụt',name:'Chim cánh cụt',fur:'#2f3446',fur2:'#ffffff',line:'#1c1f2b',accent:'#f2b632',head:[106,68,56],eyeY:104,beak:true,noWattle:true,wings:true,blush:[126,48],iris:'#3a4a6a',
-  speed:.4,lift:8,
-  how:'Vỗ bằng vây',howLong:'Hai cái vây nhỏ vỗ phím lạch bạch. Gặp Enter thì hiện ngôi sao.',
-  fx:k=>k.code==='Enter'?['star']:[],
-  note:'Chim cánh cụt nhỏ lưng xanh đen, mặt và bụng trắng, mỏ cam, vây nhỏ.',
-  tail:(a,d)=>d.P('M168 200 L186 206 L170 212Z',a.fur),
+ {id:'canhcut',chi:'Cánh cụt',name:'Chim cánh cụt',fur:'#2c3247',fur2:'#ffffff',line:'#161a26',accent:'#f2b632',head:[110,62,52],eyeY:108,eyeDX:24,beak:'small',noArms:true,blush:[126,40],iris:'#3a4a6a',
+  cp:[120,134],peck:true,pivot:152,headLift:10,headHold:170,headSpeed:.55,
+  how:'Mổ bằng mỏ',howLong:'Không có tay, chỉ có vây. Chúi đầu mổ từng phím như gà, vừa mổ vừa vỗ vây lạch bạch.',
+  pick:k=>[['H',0]],fx:()=>['flap'],
+  note:'Chim cánh cụt lưng xanh đen, mặt trắng hình trái tim, bụng trắng to, mỏ cam nhỏ, hai vây vỗ.',
+  body:(a,d)=>`<ellipse cx="120" cy="200" rx="56" ry="46" fill="${a.fur}" stroke="${a.line}" stroke-width="3"/>`+d.E(120,208,40,36,'#ffffff',false),
+  tail:(a,d)=>d.P('M164 214 L188 222 L166 228Z',a.fur),
   ears:()=>'',
-  front:(a,d)=>d.P('M120 84 C100 64 64 70 64 104 C64 138 92 154 120 154 C148 154 176 138 176 104 C176 70 140 64 120 84Z',a.fur2,false)},
- {id:'ech',chi:'Ếch',name:'Ếch',fur:'#7cc86a',fur2:'#eaf6c8',line:'#2f6a2a',accent:'#7cc86a',head:[114,72,48],eyeY:74,eyeDX:34,mouthY:132,blush:[128,50],iris:'#3a6a1a',
+  detail:(a,d)=>both(`<g class="wing">${d.P('M82 162 C60 170 44 190 48 210 C62 206 78 190 86 174Z',a.fur)}</g>`),
+  front:(a,d)=>d.P('M120 92 C108 70 72 72 72 106 C72 134 96 152 120 152 C144 152 168 134 168 106 C168 72 132 70 120 92Z',a.fur2,false)},
+ {id:'ech',chi:'Ếch',name:'Ếch',fur:'#7cc86a',fur2:'#eaf6c8',line:'#2f6a2a',accent:'#7cc86a',head:[116,72,46],eyeY:72,eyeDX:36,mouthY:134,blush:[130,50],iris:'#3a6a1a',
   speed:.45,lift:12,
   how:'Gõ bằng tay dính',howLong:'Gõ bằng bàn tay có giác bám, dính phím chắc nịch. Gặp Enter thì hiện ngôi sao.',
   fx:k=>k.code==='Enter'?['star']:[],
   note:'Ếch xanh mắt lồi trên đỉnh đầu, bụng vàng nhạt, má hồng.',
   tail:()=>'',
-  ears:(a,d)=>both(d.C(86,74,22,a.fur)),
-  pattern:(a,d)=>d.E(120,150,64,20,a.fur2,false)+[[150,96],[160,110],[90,100]].map(([x,y])=>d.C(x,y,3.5,shade(a.fur,-.15),false)).join(''),
-  front:(a,d)=>d.C(112,118,1.8,a.line,false)+d.C(128,118,1.8,a.line,false)},
- {id:'thantai',chi:'Thần tài',name:'Mèo thần tài',fur:'#fffdf8',fur2:'#fffdf8',line:'#5b4a45',accent:'#e8463a',head:[106,66,56],eyeY:106,mouthY:130,iris:'#6a5a2a',oneArm:'R',
+  ears:()=>'',
+  pattern:(a,d)=>d.E(120,150,64,20,a.fur2,false)+[[150,100],[160,114],[86,104]].map(([x,y])=>d.C(x,y,3.5,shade(a.fur,-.15),false)).join(''),
+  /* eye bumps sit on top of the head (in front of its outline); the eyes are drawn inside them */
+  front:(a,d)=>both(d.C(84,74,21,a.fur)+`<ellipse cx="84" cy="74" rx="15" ry="15" fill="#fff"/>`)+d.C(112,120,1.8,a.line,false)+d.C(128,120,1.8,a.line,false)},
+ {id:'thantai',chi:'Thần tài',name:'Mèo thần tài',fur:'#f5c53a',fur2:'#ffe28a',line:'#8a5a10',accent:'#e8463a',head:[108,64,54],eyeY:106,mouthY:132,iris:'#6a4a10',oneArm:'R',shades:true,
   speed:.4,
-  how:'Một tay vẫy, một tay gõ',howLong:'Tay trái giơ cao vẫy khách vẫy tiền, tay phải gõ phím. Gặp Enter thì hiện ngôi sao, tiền về!',
+  how:'Một tay gồng, một tay gõ',howLong:'Tay trái gồng cơ bắp to đùng hút tài lộc, tay phải gõ phím. Đeo kính đen chất chơi. Gặp Enter thì hiện ngôi sao.',
   pick:k=>[['R',0]],fx:k=>k.code==='Enter'?['star']:[],
-  note:'Mèo thần tài trắng, tai đỏ, đốm cam và đen, tay trái giơ cao vẫy liên tục.',
+  note:'Mèo thần tài vàng, tai đỏ, kính đen, tay trái gồng cơ bắp (theo ảnh mẫu troll).',
   tail:(a,d)=>d.T('M166 200 C200 206 220 186 212 162',a.fur,9),
-  ears:(a,d)=>both(d.P('M64 84 L68 34 L106 58 Z',a.fur)+d.P('M73 72 L75 47 L95 60Z','#e8463a',false)),
-  pattern:(a,d)=>d.E(168,72,24,17,'#f2a356',false)+d.E(78,68,17,12,'#3b3236',false),
-  /* raised beckoning paw: rocks back and forth (class "beckon", animated in the app) */
-  detail:(a,d)=>`<g class="beckon">${d.T('M68 178 C56 162 50 142 50 124',a.fur,17)}${d.E(50,114,14,13,a.fur)}`+
-    [[-6,-3],[0,-6],[6,-3]].map(([x,y])=>`<circle cx="${50+x}" cy="${114+y}" r="2.3" fill="#f4a6b8"/>`).join('')+`<ellipse cx="50" cy="118" rx="5" ry="3.4" fill="#f4a6b8"/></g>`,
-  front:(a,d)=>d.P('M114 118 L126 118 L120 125Z','#f08aa6')+both(S('M96 124 L68 117 M96 130 L66 133',a.line,2))},
+  ears:(a,d)=>both(d.P('M64 86 L68 34 L106 58 Z',a.fur)+d.P('M73 74 L75 47 L95 60Z','#e03a2e',false)),
+  /* flexing arm: upper arm out to the side with a big bicep, forearm straight up, fist on top; pumps a little (class "beckon") */
+  detail:(a,d)=>{const sh=shade(a.fur,-.25);return `<g class="beckon">`+
+    d.P('M12 170 C6 132 14 98 22 80 L50 82 C52 108 48 138 42 166 Z',a.fur)+
+    d.P('M18 178 C12 150 28 124 54 124 C72 126 82 144 84 164 C84 180 72 190 56 190 L30 190 C22 188 18 184 18 178Z',a.fur)+
+    S('M34 140 Q48 132 62 140 M26 112 Q34 106 44 112',sh,2.2)+
+    d.P('M14 84 C10 64 20 48 36 48 C54 48 60 62 56 82 C46 90 24 90 14 84Z',a.fur)+
+    S('M22 60 Q27 55 32 60 M31 57 Q36 52 41 57 M40 59 Q45 54 50 60',a.line,2)+`</g>`;},
+  front:(a,d)=>d.P('M114 120 L126 120 L120 127Z','#e03a2e')+both(S('M96 126 L70 120 M96 132 L68 135',a.line,1.8))},
 ];
 
 function rig(a){
@@ -319,6 +328,11 @@ function eye(x,y,ex,a){
 }
 function mouth(a,ex,d){
   const x=120,y=a.mouthY||130,l=a.line;
+  if(a.beak==='small'){
+    const open=['happy','surprised','cry','love'].includes(ex);
+    return open?`<path d="M112 120 L128 120 L120 132Z" fill="#c2384f"/>`+d.P('M112 123 L128 123 L120 132Z','#f59a2e')+d.P('M110 114 Q120 110 130 114 L120 123 Z','#f59a2e')
+               :d.P('M110 115 Q120 110 130 115 L120 130 Z','#f59a2e')+S('M114 121 L126 121',l,1.4);
+  }
   if(a.beak){
     const open=['happy','surprised','cry','love'].includes(ex);
     const wattle=y=>a.noWattle?'':d.E(120,y,7,10,'#e8463a');
@@ -343,7 +357,7 @@ function extras(ex,a){
   const l=a.line;
   switch(ex){
     case 'sleepy': return `<g font-family="Baloo 2, sans-serif" font-weight="800" fill="${l}"><text x="176" y="62" font-size="16">z</text><text x="188" y="46" font-size="22">Z</text><text x="204" y="28" font-size="14">z</text></g><circle cx="140" cy="${(a.mouthY||130)-6}" r="7" fill="#bfe6ff" opacity=".75" stroke="#7cc6ff" stroke-width="1.5"/><circle cx="138" cy="${(a.mouthY||130)-8}" r="2" fill="#fff"/>`;
-    case 'grumpy': return S('M178 42 Q184 50 190 42 M196 48 Q188 54 196 60 M190 66 Q184 58 178 66 M172 60 Q180 54 172 48','#e8463a',3.5)+`<path d="M40 72 q6 -10 14 -4 q8 -8 12 2" ${st('#9aa0aa',3)} opacity=".8"/>`;
+    case 'grumpy': return S('M178 42 Q184 50 190 42 M196 48 Q188 54 196 60 M190 66 Q184 58 178 66 M172 60 Q180 54 172 48','#e8463a',3.5);
     case 'surprised': return `<g fill="#e8463a"><rect x="186" y="28" width="6" height="20" rx="3"/><circle cx="189" cy="55" r="3.5"/><rect x="200" y="34" width="6" height="16" rx="3"/><circle cx="203" cy="57" r="3.2"/></g>`+S('M42 50 l8 6 M36 64 l10 2 M48 38 l4 8','#f2b632',3);
     case 'love': return [[186,46,1],[204,70,.7],[44,52,.6]].map(([x,y,s])=>`<path transform="translate(${x} ${y}) scale(${s})" d="M0 9 C-14 0 -11 -12 0 -5 C11 -12 14 0 0 9Z" fill="#ff4f74"/>`).join('');
     case 'happy': return S('M190 40 L190 56 M182 48 L198 48 M206 66 L206 76 M201 71 L211 71 M44 44 L44 54 M39 49 L49 49','#f2b632',3);
@@ -430,6 +444,11 @@ function face(a,ex,anim){
   const blushOp=ex==='shy'?.9:ex==='love'?.7:.42;
   const blush=`<g opacity="${blushOp}">${both(`<ellipse cx="${120-bdx}" cy="${by}" rx="11" ry="6.5" fill="#ff8fa3"/>`)}</g>`+(ex==='shy'?both(S(`M${120-bdx-6} ${by+1} l3 -5 M${120-bdx} ${by+1} l3 -5 M${120-bdx+6} ${by+1} l3 -5`,'#e0607a',1.6)):'');
   const eyes=e=>eye(120-dx,ey,e,a)+eye(120+dx,ey,e,a);
-  return blush+`<g class="eyes">${eyes(ex)}</g>`+(anim?`<g class="blinkEyes">${eyes('blink')}</g>`:'')+mouth(a,ex,d)+extras(ex,a);
+  return blush+`<g class="eyes">${eyes(ex)}</g>`+(anim?`<g class="blinkEyes">${eyes('blink')}</g>`:'')+(a.shades&&!['surprised','love','cry'].includes(ex)?shades(a,dx,ey):'')+mouth(a,ex,d)+extras(ex,a);
+}
+/* round black sunglasses (lucky cat) */
+function shades(a,dx,ey){
+  const L=120-dx,R=120+dx,g=x=>`<circle cx="${x}" cy="${ey}" r="14" fill="#1b1b22" stroke="#0d0d12" stroke-width="2.4"/><path d="M${x-7} ${ey-6} q4 -4 9 -3" ${st('#ffffff',2.4)} opacity=".55"/>`;
+  return g(L)+g(R)+S(`M${L+14} ${ey-2} Q120 ${ey-7} ${R-14} ${ey-2} M${L-14} ${ey-3} L${L-30} ${ey-8} M${R+14} ${ey-3} L${R+30} ${ey-8}`,'#0d0d12',2.6);
 }
 
