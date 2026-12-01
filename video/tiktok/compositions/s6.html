@@ -1,0 +1,37 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #s6-wrap { position: absolute; inset: 0; }
+  </style>
+  <div id="root" data-composition-id="s6" data-width="1080" data-height="1920">
+    <div id="s6-wrap"><div id="s6-pet" class="pet" data-layout-ignore></div></div>
+    <div id="s6-meme" class="meme">10:00 ⏰<br>nó còn nhắc uống nước</div>
+    <div id="s6-alert" class="alert">
+      <div class="ai">💧</div><b>Uống nước thôi!</b><span>Bé yêu ơi, uống nước đi!</span>
+      <div class="btns"><div class="btn">Nhắc lại sau 5'</div><div id="s6-ok" class="btn ok">Đã uống nước 💧</div></div>
+    </div>
+    <div id="s6-bub" class="bubble">Ực ực… sống lại rồi! 💦</div>
+  </div>
+  <script>
+    (function () {
+      KZ.pet("s6-pet", "mao", [{ k: "wow", ex: "surprised" }, { k: "dry", ex: "thirsty" }, { k: "love", ex: "love" }], { tag: "Mochi", accent: "#f39bb2" });
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#s6-pet", { transformOrigin: "50% 100%", scale: 1, scaleX: 1, scaleY: 1, filter: "saturate(1) sepia(0)" }, 0);
+      KZ.show(tl, "s6-pet", "wow", 0);
+      tl.fromTo("#s6-meme", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(1.7)" }, 0);
+      tl.fromTo("#s6-alert", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: "back.out(1.6)" }, 0.25);
+      // dehydrating: shrivels and loses its colour, panting
+      KZ.show(tl, "s6-pet", "dry", 0.6);
+      tl.to("#s6-pet", { scaleX: 0.88, scaleY: 0.8, filter: "saturate(0.3) sepia(0.35)", duration: 0.5, ease: "power2.out" }, 0.6);
+      tl.to("#s6-pet", { scaleX: 0.85, scaleY: 0.76, duration: 0.3, yoyo: true, repeat: 4, ease: "sine.inOut" }, 1.1);
+      // "drank it": button pressed, the pet puffs back up
+      tl.fromTo("#s6-ok", { scale: 1 }, { scale: 0.9, duration: 0.06, yoyo: true, repeat: 1 }, 2.7);
+      tl.to("#s6-alert", { scale: 0.5, opacity: 0, duration: 0.18, ease: "power2.in" }, 2.85);
+      KZ.show(tl, "s6-pet", "love", 2.9);
+      tl.to("#s6-pet", { scaleX: 1.08, scaleY: 1.1, filter: "saturate(1) sepia(0)", duration: 0.18, ease: "power2.out" }, 2.9);
+      tl.to("#s6-pet", { scaleX: 1, scaleY: 1, duration: 0.25, ease: "back.out(3)" }, 3.08);
+      tl.fromTo("#s6-bub", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.7)" }, 3.0);
+      window.__timelines["s6"] = tl;
+    })();
+  </script>
+</template>

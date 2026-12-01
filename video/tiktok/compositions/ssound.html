@@ -1,0 +1,33 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    .ssound-w { position: absolute; left: 120px; width: 660px; top: 620px; text-align: center; font: 900 120px/1 "Montserrat", sans-serif; color: #fff;
+                -webkit-text-stroke: 12px #111; paint-order: stroke fill; }
+  </style>
+  <div id="root" data-composition-id="ssound" data-width="1080" data-height="1920">
+    <div id="ssound-pet" class="pet" data-layout-ignore></div>
+    <div id="ssound-meme" class="meme">Mỗi phím một tiếng, nghe thử nè 🔊</div>
+    <div id="ssound-w1" class="ssound-w">cóc cóc</div>
+    <div id="ssound-w2" class="ssound-w" style="color:#ffd54a">ớ ớ!</div>
+    <div id="ssound-w3" class="ssound-w" style="color:#e8463a">CHÁT!</div>
+    <div id="ssound-w4" class="ssound-w" style="color:#7fd3ff">boing~</div>
+    <div id="ssound-w5" class="ssound-w" style="color:#b48cf2">póc!</div>
+    <div id="ssound-w6" class="ssound-w" style="color:#f39bb2">meo~</div>
+  </div>
+  <script>
+    (function () {
+      KZ.pet("ssound-pet", "mao", KZ.typing("focus").map((s) => ({ ...s, extra: { tag: "Mochi", accent: "#f39bb2" } })));
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#ssound-meme", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(1.7)" }, 0);
+      KZ.type(tl, "ssound-pet", 0, 9.3);
+      // after the voice says "nghe thử nè", each sound plays three times under its name
+      const at = [2.55, 3.65, 4.75, 5.85, 6.95, 8.05];
+      at.forEach((t, i) => {
+        const id = "#ssound-w" + (i + 1);
+        tl.fromTo(id, { scale: 0.3, opacity: 0, rotation: i % 2 ? 8 : -8 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.16, ease: "back.out(2.5)" }, t);
+        tl.to(id, { scale: 1.2, opacity: 0, duration: 0.12, ease: "power2.in" }, i < at.length - 1 ? at[i + 1] - 0.08 : 9.1);
+      });
+      window.__timelines["ssound"] = tl;
+    })();
+  </script>
+</template>

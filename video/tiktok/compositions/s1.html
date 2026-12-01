@@ -1,0 +1,23 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+  </style>
+  <div id="root" data-composition-id="s1" data-width="1080" data-height="1920">
+    <div id="s1-pet" class="pet" data-layout-ignore></div>
+    <div id="s1-meme" class="meme">POV: cài con mèo này lên máy công ty</div>
+    <div id="s1-bub" class="bubble">Chào sếp 😏</div>
+  </div>
+  <script>
+    (function () {
+      KZ.pet("s1-pet", "mao", [...KZ.typing("focus"), { k: "shy", ex: "shy" }]);
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#s1-pet", { transformOrigin: "50% 100%", scale: 1 }, 0);
+      KZ.type(tl, "s1-pet", 0, 1.6);
+      // the cat stops typing, turns to the viewer and greets the boss
+      KZ.show(tl, "s1-pet", "shy", 1.6);
+      tl.fromTo("#s1-pet", { scale: 1 }, { scale: 1.1, duration: 0.2, ease: "power3.out" }, 1.6);
+      tl.fromTo("#s1-bub", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.7)" }, 1.65);
+      window.__timelines["s1"] = tl;
+    })();
+  </script>
+</template>

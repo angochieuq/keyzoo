@@ -1,0 +1,42 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    .s8-dust { position: absolute; top: 1380px; width: 90px; height: 90px; border-radius: 50%; background: #e9eef3; border: 5px solid #b7c0cc; }
+  </style>
+  <div id="root" data-composition-id="s8" data-width="1080" data-height="1920">
+    <div id="s8-pet" class="pet" data-layout-ignore></div>
+    <div id="s8-meme" class="meme">18:00 🕕</div>
+    <div id="s8-meme2" class="meme">Nó xủi trước cả bạn 💨</div>
+    <div id="s8-alert" class="alert">
+      <div class="ai">🏃</div><b>Hết giờ làm rồi!</b><span>Ở lại là làm free cho tư bản đó!</span>
+      <div class="btns"><div class="btn">Làm thêm chút 😢</div><div id="s8-ok" class="btn ok">Xủi thôi! 🏃</div></div>
+    </div>
+    <div id="s8-d1" class="s8-dust" style="left:150px"></div>
+    <div id="s8-d2" class="s8-dust" style="left:60px;top:1330px;width:120px;height:120px"></div>
+    <div id="s8-d3" class="s8-dust" style="left:240px;top:1420px;width:70px;height:70px"></div>
+  </div>
+  <script>
+    (function () {
+      KZ.pet("s8-pet", "mao", [{ k: "happy", ex: "happy" }, { k: "love", ex: "love" }], { tag: "Mochi", accent: "#f39bb2" });
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#s8-pet", { transformOrigin: "50% 100%", x: 0, rotation: 0 }, 0);
+      KZ.show(tl, "s8-pet", "happy", 0);
+      tl.fromTo("#s8-meme", { scale: 0.6, opacity: 1 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(1.7)" }, 0);
+      tl.fromTo("#s8-alert", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: "back.out(1.6)" }, 0.15);
+      tl.fromTo("#s8-ok", { scale: 1 }, { scale: 0.9, duration: 0.06, yoyo: true, repeat: 1 }, 1.65);
+      tl.to("#s8-alert", { scale: 0.5, opacity: 0, duration: 0.16, ease: "power2.in" }, 1.8);
+      // grabs the keyboard and runs off the screen
+      KZ.show(tl, "s8-pet", "love", 1.8);
+      tl.to("#s8-pet", { x: -30, rotation: -4, duration: 0.15, ease: "power2.out" }, 1.85);
+      tl.to("#s8-pet", { x: 1200, rotation: 6, duration: 0.45, ease: "power3.in" }, 2.0);
+      ["#s8-d1", "#s8-d2", "#s8-d3"].forEach((d, i) => {
+        tl.fromTo(d, { scale: 0.2, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.15, ease: "back.out(2)" }, 2.05 + i * 0.06);
+        tl.to(d, { scale: 1.4, opacity: 0, duration: 0.5, ease: "power1.out" }, 2.35 + i * 0.06);
+      });
+      tl.set("#s8-meme2", { opacity: 0 }, 0);
+      tl.to("#s8-meme", { opacity: 0, duration: 0.1 }, 2.5);
+      tl.fromTo("#s8-meme2", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(1.7)" }, 2.55);
+      window.__timelines["s8"] = tl;
+    })();
+  </script>
+</template>

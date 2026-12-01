@@ -1,0 +1,23 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+  </style>
+  <div id="root" data-composition-id="s7" data-width="1080" data-height="1920">
+    <div id="s7-pet" class="pet" data-layout-ignore></div>
+    <div id="s7-meme" class="meme">17:55 🕔</div>
+    <div id="s7-bub" class="bubble" style="top:600px">5 phút nữa xủi nha bé yêu! 🎒</div>
+  </div>
+  <script>
+    (function () {
+      KZ.pet("s7-pet", "mao", [{ k: "happy", ex: "happy" }], { tag: "Mochi", accent: "#f39bb2" });
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#s7-pet", { transformOrigin: "50% 100%", y: 0 }, 0);
+      KZ.show(tl, "s7-pet", "happy", 0);
+      tl.fromTo("#s7-meme", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(1.7)" }, 0);
+      tl.fromTo("#s7-bub", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.7)" }, 0.3);
+      // can't sit still: hops
+      tl.fromTo("#s7-pet", { y: 0 }, { y: -40, duration: 0.16, yoyo: true, repeat: 11, ease: "power1.out" }, 0.4);
+      window.__timelines["s7"] = tl;
+    })();
+  </script>
+</template>

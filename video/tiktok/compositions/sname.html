@@ -1,0 +1,61 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    #sname-card { position: absolute; left: 120px; width: 660px; top: 300px; background: #fff; border: 6px solid #3a2b33; border-radius: 34px; padding: 26px 30px;
+                  box-shadow: 0 16px 0 rgba(0,0,0,.18); display: grid; gap: 14px; }
+    #sname-card .t { font: 900 46px "Montserrat", sans-serif; color: #2b2230; }
+    #sname-card .lb { font: 700 30px "Montserrat", sans-serif; color: #6b6070; }
+    .sname-in { position: relative; height: 70px; border: 4px solid #d9d2dc; border-radius: 16px; }
+    .sname-in.on { border-color: #f2a356; }
+    .sname-in span { position: absolute; left: 20px; top: 8px; font: 800 40px "Montserrat", sans-serif; color: #2b2230; opacity: 0; }
+    #sname-sw { display: flex; gap: 14px; }
+    #sname-sw i { width: 54px; height: 54px; border-radius: 50%; border: 4px solid #d9d2dc; display: block; }
+  </style>
+  <div id="root" data-composition-id="sname" data-width="1080" data-height="1920">
+    <div id="sname-pet" class="pet" data-layout-ignore></div>
+    <div id="sname-card">
+      <div class="t">Đặt Tên - Màu Sắc ✏️</div>
+      <div class="lb">Tên thú cưng</div>
+      <div id="sname-in1" class="sname-in"><span>M</span><span>Mo</span><span>Moc</span><span>Moch</span><span>Mochi</span></div>
+      <div class="lb">Gọi bạn là</div>
+      <div id="sname-in2" class="sname-in"><span>b</span><span>bé</span><span>bé y</span><span>bé yê</span><span>bé yêu 💕</span></div>
+      <div class="lb">Màu bàn phím</div>
+      <div id="sname-sw"><i style="background:#f2a356"></i><i id="sname-pink" style="background:#f39bb2"></i><i style="background:#b48cf2"></i><i style="background:#5b8def"></i><i style="background:#66c845"></i></div>
+    </div>
+    <div id="sname-bub" class="bubble" style="top:600px">Bé yêu ơi, em gõ phụ nha! 💖</div>
+  </div>
+  <script>
+    (function () {
+      const pink = { tag: "Mochi", accent: "#f39bb2" };
+      KZ.pet("sname-pet", "mao", [
+        { k: "plain", ex: "idle" },
+        { k: "named", ex: "happy", extra: { tag: "Mochi" } },
+        { k: "pink", ex: "happy", extra: pink },
+        { k: "love", ex: "love", extra: pink },
+      ]);
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#sname-pet", { transformOrigin: "50% 100%", scale: 1 }, 0);
+      KZ.show(tl, "sname-pet", "plain", 0);
+      tl.fromTo("#sname-card", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: "back.out(1.6)" }, 0);
+      // typing the pet's name, one letter at a time; the tag appears on the collar
+      const typeIn = (id, from, step) => {
+        const sp = document.getElementById(id).querySelectorAll("span");
+        tl.set("#" + id, { borderColor: "#f2a356" }, from - 0.05);
+        sp.forEach((el, i) => sp.forEach((o, j) => tl.set(o, { opacity: j === i ? 1 : 0 }, from + i * step)));
+      };
+      typeIn("sname-in1", 0.5, 0.12);
+      KZ.show(tl, "sname-pet", "named", 1.15);
+      tl.fromTo("#sname-pet", { scale: 1 }, { scale: 1.06, duration: 0.12, yoyo: true, repeat: 1 }, 1.15);
+      // how it calls you: "bé yêu"
+      tl.set("#sname-in1", { borderColor: "#d9d2dc" }, 1.4);
+      typeIn("sname-in2", 1.5, 0.12);
+      // pink keyboard
+      tl.fromTo("#sname-pink", { scale: 1 }, { scale: 1.3, borderColor: "#3a2b33", duration: 0.12, ease: "back.out(3)" }, 2.4);
+      KZ.show(tl, "sname-pet", "pink", 2.45);
+      tl.to("#sname-card", { scale: 0.6, opacity: 0, duration: 0.2, ease: "power2.in" }, 2.9);
+      KZ.show(tl, "sname-pet", "love", 3.05);
+      tl.fromTo("#sname-bub", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.7)" }, 3.1);
+      window.__timelines["sname"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,33 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+  </style>
+  <div id="root" data-composition-id="s2" data-width="1080" data-height="1920">
+    <div id="s2-pet" class="pet" data-layout-ignore></div>
+    <div id="s2-meme" class="meme">Sếp vừa đi ngang qua…</div>
+    <div id="s2-k1" class="key" style="left:205px;top:540px"><div class="side"></div><div class="cap">Alt</div></div>
+    <div id="s2-k2" class="key" style="left:465px;top:540px"><div class="side"></div><div class="cap">Tab</div></div>
+    <div id="s2-bub" class="bubble">Alt+Tab lẹ vậy bé yêu, sếp tới hả? 👀</div>
+  </div>
+  <script>
+    (function () {
+      KZ.pet("s2-pet", "mao", [...KZ.typing("focus"), { k: "wow", ex: "surprised" }], { tag: "Mochi", accent: "#f39bb2" });
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#s2-pet", { transformOrigin: "50% 100%", scale: 1 }, 0);
+      tl.fromTo("#s2-meme", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(1.7)" }, 0);
+      KZ.type(tl, "s2-pet", 0, 0.9);
+      // Alt then Tab slam down
+      for (const [id, at] of [["#s2-k1", 0.3], ["#s2-k2", 0.5]]) {
+        tl.fromTo(id, { y: -260, opacity: 0 }, { y: 0, opacity: 1, duration: 0.16, ease: "power4.in" }, at);
+        tl.fromTo(id + " .cap", { y: 0 }, { y: 14, duration: 0.06, ease: "power2.out" }, at + 0.16);
+        tl.to(id + " .cap", { y: 0, duration: 0.2, ease: "back.out(3)" }, at + 0.22);
+      }
+      tl.to(["#s2-k1", "#s2-k2"], { scale: 0.4, opacity: 0, duration: 0.18, ease: "power2.in" }, 1.0);
+      // the cat catches it
+      KZ.show(tl, "s2-pet", "wow", 0.95);
+      tl.fromTo("#s2-pet", { scale: 1 }, { scale: 1.12, duration: 0.2, ease: "power3.out" }, 0.95);
+      tl.fromTo("#s2-bub", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.7)" }, 1.05);
+      window.__timelines["s2"] = tl;
+    })();
+  </script>
+</template>

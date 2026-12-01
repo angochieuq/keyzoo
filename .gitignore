@@ -12,3 +12,9 @@ video/*/.hyperframes
 video/*/node_modules
 video/*/renders
 video/*/*.mp4
+video/*/assets/voice/take
+video/*/assets/voice/test
+video/*/assets/voice/puck
+video/*/assets/voice/orus
+video/*/.waveform-cache
+video/*/.thumbnails
