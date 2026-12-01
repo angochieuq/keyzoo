@@ -53,7 +53,7 @@ Vào mục [**Releases**](../../releases/latest):
   - Hổ vồ cả hai chân khi bấm Space, Rồng phun lửa khi bấm Enter, Chó càng gõ đuôi càng vẫy.
 - **Có cả con chuột máy tính**: bạn bấm chuột, thú cưng cũng bấm chuột theo, có tiếng click.
 - **Phím nảy, chữ bay lên** mỗi lần gõ, kèm **tiếng gõ phím tự chọn** (chuột phải → *Tiếng gõ phím*): bàn phím cơ "cóc cóc", "ớ ớ", quất roi "chát!", boing, bong bóng "póc", meo meo, hoặc tắt.
-- **Quất roi**: bấm đúp vào thú cưng, nó giật mình rung lên và than *"Bạo lực công sở! Tui dỗi rồi đó!"* (ý tưởng từ OpenWhip).
+- **Quất roi**: bấm đúp vào thú cưng, hai vệt roi quất xuống "**chát! chát!**", thú cưng giật mình mếu máo và than *"Bạo lực công sở! Tui dỗi rồi đó!"* (ý tưởng từ OpenWhip).
 - **Mắt nhìn theo chuột**, đầu nghiêng theo.
 - **13 biểu cảm** (10 biểu cảm thường và 3 kiểu khi nhắc nhở) đổi theo cách bạn làm việc:
   - đang gõ thì chăm chú
@@ -110,7 +110,7 @@ File ra ở `app/src-tauri/target/release/` (bản chạy liền `keyzoo.exe`) v
 
 ## Cảm ơn
 
-Lấy cảm hứng từ [KuroCat](https://github.com/qianyiai/KuroCat) (MIT). Tiếng gõ phím, tiếng click chuột và tiếng rừ rừ lấy từ KuroCat, giấy phép kèm trong [`app/ui/sounds/LICENSE-KuroCat.txt`](app/ui/sounds/LICENSE-KuroCat.txt). Toàn bộ hình con vật, cách gõ và câu thoại là của dự án này.
+Lấy cảm hứng từ [KuroCat](https://github.com/qianyiai/KuroCat) (MIT). Tiếng gõ phím, tiếng click chuột và tiếng rừ rừ lấy từ KuroCat, giấy phép kèm trong [`app/ui/sounds/LICENSE-KuroCat.txt`](app/ui/sounds/LICENSE-KuroCat.txt). Tiếng roi: "Whip Crack" của SciFiSounds trên freesound.org (CC0). Toàn bộ hình con vật, cách gõ và câu thoại là của dự án này.
 
 ## Giấy phép
 

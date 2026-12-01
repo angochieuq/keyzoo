@@ -34,7 +34,7 @@ let soundOn=true,actx=null;const buf={};
 async function loadSounds(){
   try{
     actx=new AudioContext();
-    await Promise.all(['k0','k1','k2','k3','k4','k5','k6','k7','space0','space1','enter','backspace','purr','mouse_down0'].map(async n=>{
+    await Promise.all(['k0','k1','k2','k3','k4','k5','k6','k7','space0','space1','enter','backspace','purr','mouse_down0','whip'].map(async n=>{
       const r=await fetch(`sounds/${n}.mp3`);buf[n]=await actx.decodeAudioData(await r.arrayBuffer());}));
   }catch(e){console.warn('sound off:',e);}
 }
@@ -303,9 +303,16 @@ window.addEventListener('mousemove',e=>{
   if(down&&Math.abs(e.screenX-down.x)+Math.abs(e.screenY-down.y)>4){down=null;flash('surprised',1200);say('drag',pick(LINES.drag),{force:true});win.startDragging();}
 });
 /* double-click = crack the whip (idea from OpenWhip): the pet flinches and gets back to work */
-$pet.addEventListener('dblclick',()=>{
-  flash('cry',1600);say('whip',pick(LINES.whip),{force:true,ms:3200});
+/* the whip (OpenWhip-style): two lashes from the corners, a "CHÁT!" burst and a crack each, the pet flinches */
+const $whip=document.getElementById('whip');
+function lash(i){
+  const g=$whip.querySelectorAll('.lash')[i];g.classList.remove('go');void g.getBoundingClientRect();g.classList.add('go');
+  if(soundKind!=='off')play('whip',.9,.95+Math.random()*.1);
   els.svg.classList.remove('shake');void els.svg.getBoundingClientRect();els.svg.classList.add('shake');
+}
+$pet.addEventListener('dblclick',()=>{
+  lash(0);setTimeout(()=>lash(1),260);
+  flash('cry',1800);setTimeout(()=>say('whip',pick(LINES.whip),{force:true,ms:3200}),300);
 });
 window.addEventListener('mouseup',()=>{
   if(!down)return;down=null;lastPet=Date.now();
