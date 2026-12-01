@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/icon.png" alt="KeyZoo" width="120" />
   <h1>KeyZoo</h1>
-  <p><strong>Sở thú bàn phím: 12 con giáp Việt Nam, gấu trúc và capybara ngồi trên màn hình, gõ phím cùng bạn, gọi tên bạn và troll bạn mỗi ngày.</strong></p>
+  <p><strong>Sở thú bàn phím: 19 con vật (12 con giáp Việt Nam, gấu trúc, capybara, mèo thần tài…) ngồi trên màn hình, gõ phím cùng bạn, gọi tên bạn, nhắc bạn uống nước và troll bạn mỗi ngày.</strong></p>
   <p>Windows · macOS · Linux · Miễn phí · Mã nguồn mở (MIT)</p>
 </div>
 
@@ -14,7 +14,7 @@ Vào mục [**Releases**](../../releases/latest):
 | Máy | File | Ghi chú |
 | --- | --- | --- |
 | Windows 10/11 | `KeyZoo-v*.exe` | Chạy luôn, không cần cài. Chép vào Desktop hoặc Documents rồi bấm đúp. |
-| Windows 10/11 | `KeyZoo-CaiDat-v*.exe` | Cài đặt bình thường (có shortcut, gỡ cài đặt được, tự tải WebView2 nếu máy thiếu). |
+| Windows 10/11 | `KeyZoo_*_x64-setup.exe` | Cài đặt bình thường (có shortcut, gỡ cài đặt được, tự tải WebView2 nếu máy thiếu). |
 | macOS 10.15+ (Intel và Apple Silicon) | `KeyZoo_*_universal.dmg` | Mở file, kéo KeyZoo vào Applications. |
 | Linux (Ubuntu, Debian…) | `KeyZoo_*_amd64.deb` | `sudo apt install ./KeyZoo_*_amd64.deb` |
 | Linux (bản khác) | `KeyZoo_*_amd64.AppImage` | `chmod +x` rồi chạy. |
@@ -40,7 +40,13 @@ Vào mục [**Releases**](../../releases/latest):
   - **Tên thú cưng**, đeo trên thẻ vàng ở vòng cổ. Mỗi con một tên. Chữ tự co cho vừa thẻ.
   - **Màu bàn phím** và **màu vòng cổ**, xem trước ngay khi bấm.
 - **Hai kiểu bàn phím** như KuroCat: **65%** gọn hoặc **108 phím** đầy đủ có cụm số. Mỗi kiểu đều **xoay ngược được** cho bàn phím quay về phía thú cưng (chuột phải → *Bàn phím*).
-- **Nhắc nhở** (chuột phải → *Nhắc nhở…*) hiện thành ô thông báo to có chuông, chờ bạn bấm "Xong rồi" hoặc "Nhắc lại sau 5 phút": uống nước (mặc định mỗi 60 phút), cho mắt nghỉ (30 phút), đứng dậy vận động (120 phút), một lời nhắc tự ghi, và **giờ tan làm**: trước 5 phút báo *"Còn 5 phút nữa là rời xa tư bản, chuẩn bị đi!"*, đúng giờ thì *"Hết giờ làm rồi, xủi lẹ đi!"*. Bạn rời máy thì thú cưng chờ bạn quay lại mới nhắc.
+- **Nhắc nhở có diễn xuất** (chuột phải → *Nhắc nhở…*): uống nước (mặc định mỗi 60 phút), cho mắt nghỉ (30 phút), đứng dậy vận động (120 phút), một lời nhắc tự ghi, và **giờ tan làm** (mặc định 18:00).
+  - Đến giờ, một ô thông báo to có chuông hiện lên và **con vật diễn luôn lời nhắc**: khát nước thì teo tóp, bạc màu, thè lưỡi; mỏi mắt thì mắt đỏ gân, xoáy vòng, sao bay quanh đầu; mỏi lưng thì còng lưng nghiến răng; sắp tan làm thì nhảy tưng tưng.
+  - Con vật giữ nguyên trạng thái đó tới khi bạn báo đã làm: bấm **"Đã uống nước 💧"**, **"Đã nghỉ mắt 👀"**, **"Đã vận động 🧘"**, hoặc **"Nhắc lại sau 5'"**. Nghỉ mắt và vận động còn tự nhận ra khi bạn rời bàn phím và chuột 20 giây / 2 phút.
+  - Giờ tan làm: trước 5 phút báo *"Còn 5 phút nữa là rời xa tư bản!"*, đúng giờ bấm **"Xủi thôi! 🏃"** là con vật ôm bàn phím chạy mất.
+  - Nút ▶ cạnh mỗi dòng trong thẻ *Nhắc nhở…* để xem thử ngay. Bạn rời máy thì thú cưng chờ bạn quay lại mới nhắc.
+
+  ![Nhắc nhở](docs/nhac-nho.png)
 - **Gõ phím theo bản tính**: con vật gõ đúng phím bạn bấm.
   - Gà mổ bằng mỏ, Rắn chọt bằng đuôi thon nhọn, Khỉ quơ đuôi bấm phím xa.
   - Trâu dậm móng chậm mà chắc, Ngựa nhấc móng phi nước đại.
@@ -49,7 +55,7 @@ Vào mục [**Releases**](../../releases/latest):
 - **Phím nảy, chữ bay lên** mỗi lần gõ, kèm **tiếng gõ phím tự chọn** (chuột phải → *Tiếng gõ phím*): bàn phím cơ "cóc cóc", "ớ ớ", quất roi "chát!", boing, bong bóng "póc", meo meo, hoặc tắt.
 - **Quất roi**: bấm đúp vào thú cưng, nó giật mình rung lên và than *"Bạo lực công sở! Tui báo công đoàn đó!"* (ý tưởng từ OpenWhip).
 - **Mắt nhìn theo chuột**, đầu nghiêng theo.
-- **10 biểu cảm** đổi theo cách bạn làm việc:
+- **13 biểu cảm** (10 biểu cảm thường và 3 kiểu khi nhắc nhở) đổi theo cách bạn làm việc:
   - đang gõ thì chăm chú
   - Enter thì vui
   - xoá nhiều thì cáu, xoá nhiều quá thì mếu
@@ -97,7 +103,7 @@ File ra ở `app/src-tauri/target/release/` (bản chạy liền `keyzoo.exe`) v
 | --- | --- |
 | `app/ui/zodiac.js` | Hình 19 con vật (vẽ bằng SVG), 2 kiểu bàn phím, con chuột, thẻ tên và cách từng con gõ phím |
 | `app/ui/lines.js` | Toàn bộ câu thoại, sửa thoải mái |
-| `app/ui/main.js` | Hoạt ảnh, biểu cảm, bong bóng thoại, tiếng gõ, thẻ "Làm quen" |
+| `app/ui/main.js` | Hoạt ảnh, biểu cảm, bong bóng thoại, tiếng gõ tự tạo bằng Web Audio, thẻ *Đặt Tên - Màu Sắc*, nhắc nhở |
 | `app/src-tauri/src/main.rs` | Cửa sổ trong suốt, menu, lưu cài đặt, bắt phím và chuột toàn máy (Tauri v2 + Rust) |
 | `art-preview/keyzoo.html` | Cả đàn, vẽ từ đúng mã của app (thêm `?names=1` để xem thẻ tên) |
 | `art-preview/12-con-giap.html` | Bản hình 12 con giáp đã duyệt ban đầu, có 10 biểu cảm |
