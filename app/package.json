@@ -1,0 +1,12 @@
+{
+  "name": "12congiap",
+  "private": true,
+  "version": "1.4.0",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

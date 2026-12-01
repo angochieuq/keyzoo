@@ -1,0 +1,251 @@
+/* Desktop pet: draws the chosen zodiac animal, animates it on every global key press
+   (sent by the Rust side as a DOM-style key code), follows the mouse with its eyes,
+   clicks along with the typing, and talks back. */
+const {invoke}=window.__TAURI__.core,{listen}=window.__TAURI__.event;
+const win=window.__TAURI__.window.getCurrentWindow();
+const $pet=document.getElementById('pet'),$bubble=document.getElementById('bubble');
+const pick=l=>l[Math.floor(Math.random()*l.length)];
+
+let cur=A[3],E={},P={},els=null,ex='idle',exUntil=0,lastKey=Date.now(),lastPet=0,bs=[],wagT=0;
+
+function mount(){
+  $pet.innerHTML=art(cur,'idle',{anim:true});
+  const svg=$pet.querySelector('svg');
+  E=rig(cur);P={};
+  for(const n in E)P[n]={x:E[n].home[0],y:E[n].home[1],tx:E[n].home[0],ty:E[n].home[1],lift:0,t:0};
+  els={svg,head:svg.querySelector('.headG'),fx:svg.querySelector('.fx'),face:svg.querySelector('.face')};
+  for(const n in E)if(n!=='H')els[n]=svg.querySelector(`.eff[data-e="${n}"]`);
+  ex='idle';measureHead();
+}
+addEventListener('resize',()=>{if(els){const t=els.head.getAttribute('transform');els.head.removeAttribute('transform');measureHead();if(t)els.head.setAttribute('transform',t);placeBubble();}});
+function setFace(e){
+  if(e===ex||!els)return;
+  if(e==='sleepy')say('sleep',pick(LINES.sleep));
+  ex=e;els.face.innerHTML=face(cur,e,true);
+}
+function flash(e,ms){setFace(e);exUntil=Date.now()+ms;}
+
+/* ---- sound: KuroCat's keyboard clicks (MIT) ---- */
+let soundOn=true,actx=null;const buf={};
+async function loadSounds(){
+  try{
+    actx=new AudioContext();
+    await Promise.all(['k0','k1','k2','k3','k4','k5','k6','k7','space0','space1','enter','backspace','purr'].map(async n=>{
+      const r=await fetch(`sounds/${n}.mp3`);buf[n]=await actx.decodeAudioData(await r.arrayBuffer());}));
+  }catch(e){console.warn('sound off:',e);}
+}
+function play(name,vol=.55,rate=1){
+  if(!soundOn||!actx||!buf[name])return;
+  if(actx.state==='suspended')actx.resume();
+  const s=actx.createBufferSource(),g=actx.createGain();
+  s.buffer=buf[name];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(actx.destination);s.start();
+}
+function clickFor(code){
+  if(code==='Space')play(pick(['space0','space1']));
+  else if(code==='Enter'||code==='NumpadEnter')play('enter',.6);
+  else if(code==='Backspace')play('backspace');
+  else play('k'+Math.floor(Math.random()*8),.5,.94+Math.random()*.12);
+}
+
+/* ---- speech bubble ---- */
+const GAP=20000,cd={};let lastSay=0;
+/* cat = category (own cooldown below); force = reply to a direct action (pet, drag, wake) */
+const CD={much:180000,long:1500000,bs:45000,enter:120000,rand:420000,sleep:0,wake:0,pet:1200,drag:4000,greet:0,time:0,
+  copy:90000,paste:90000,undo:60000,save:120000,alttab:120000,shot:60000,caps:120000,idle:0,morning:0,fast:240000};
+function say(cat,text,{force=false,ms=3800}={}){
+  const now=Date.now();
+  if(now-(cd[cat]||0)<(CD[cat]??GAP))return false;
+  if(!force&&now-lastSay<GAP)return false;
+  cd[cat]=lastSay=now;
+  $bubble.textContent=text;placeBubble();$bubble.classList.add('show');
+  clearTimeout(say.t);say.t=setTimeout(()=>$bubble.classList.remove('show'),ms);
+  return true;
+}
+
+/* sit the bubble right on top of the head, tail pointing at it, clamped inside the window */
+/* topmost point of the resting head (ears, horns, comb included), measured once per animal */
+let headTopPx=0;
+function measureHead(){headTopPx=els.head.getBoundingClientRect().top;}
+function placeBubble(){
+  const ax=130*innerWidth/300;
+  $bubble.style.bottom=Math.max(0,innerHeight-headTopPx+12)+'px'; // 12 = tail + a small gap above the ears
+  const w=$bubble.offsetWidth,left=Math.max(4,Math.min(innerWidth-4-w,ax-w/2));
+  $bubble.style.left=left+'px';
+  $bubble.style.setProperty('--tx',Math.max(14,Math.min(w-14,ax-left))+'px');
+}
+
+/* ---- key label popups (like KuroCat): the pressed key's label pops out of the keyboard and floats up ---- */
+let popupsOn=true;
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function keyPopup(k,code){
+  if(!popupsOn)return;
+  const EXTRA={NumpadAdd:'+',NumpadSubtract:'-',NumpadMultiply:'*',NumpadDivide:'/',NumpadDecimal:'.',PrintScreen:'PrtSc',Insert:'Ins',Home:'Home'};
+  let t=KMAP[code]?k.label:EXTRA[code]||code.replace(/^(Key|Digit|Numpad)/,'');
+  if(code==='Space')t='Space';
+  if(!t||/^Unknown/.test(code))return;
+  t=t.slice(0,6);
+  const w=Math.max(13,t.length*5.6+8),x=k.cx,y=k.y-3,dx=(Math.random()*14-7).toFixed(1);
+  spawn(`<g class="pop" style="--dx:${dx}px"><rect x="${x-w/2}" y="${y-13}" width="${w}" height="13" rx="4.5" fill="#fff" stroke="${cur.line}" stroke-width="1.3"/>`+
+    `<text x="${x}" y="${y-3.6}" text-anchor="middle" font-family="Segoe UI,sans-serif" font-weight="800" font-size="8.5" fill="${shade(cur.accent,-.35)}">${esc(t)}</text></g>`,850);
+}
+
+/* ---- typing (same motion as the approved draft) ---- */
+function spawn(markup,ms=800){const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.innerHTML=markup;els.fx.appendChild(g);setTimeout(()=>g.remove(),ms);}
+const fxs=(x,y,dx,dy,t,s)=>`style="--dx:${dx}px;--dy:${dy}px;--t:${t}s;--s:${s}"`;
+function effect(name,k){
+  const svg=els.svg,a=cur;
+  if(name==='shake'){svg.classList.remove('shake');void svg.getBoundingClientRect();svg.classList.add('shake');}
+  if(name==='wag'){svg.classList.add('wagging');clearTimeout(wagT);wagT=setTimeout(()=>svg.classList.remove('wagging'),700);}
+  if(name==='flap'){svg.classList.add('flapping');clearTimeout(svg._fl);svg._fl=setTimeout(()=>svg.classList.remove('flapping'),450);}
+  if(name==='peck')spawn(`<path d="M${k.cx-9} ${k.cy-2} l-5 -3 M${k.cx+9} ${k.cy-2} l5 -3 M${k.cx} ${k.y-1} l0 -4" ${st('#f2b632',2)} ${fxs(0,0,0,-4,.35,1.4)}/>`);
+  if(name==='star')spawn(`<path d="M0 -7 L2 -2 L7 -2 L3 1.5 L4.5 7 L0 3.8 L-4.5 7 L-3 1.5 L-7 -2 L-2 -2Z" transform="translate(${k.cx} ${k.cy-6})" fill="#f2c14e" stroke="#c48a10" stroke-width="1" ${fxs(0,0,0,-14,.6,1.8)}/>`);
+  if(name==='puff')a.nostrils.forEach(([x,y],i)=>spawn([0,1,2].map(j=>`<circle cx="${x+10}" cy="${y+4}" r="${3+j}" fill="#e9eef3" stroke="#b7c0cc" stroke-width="1" ${fxs(0,0,(i?1:-1)*(16+j*8),10+j*4,.7+j*.1,2)}/>`).join('')));
+  if(name==='flame')spawn([0,1,2,3].map(j=>`<path d="M0 -6 C4 -2 4 3 0 6 C-4 3 -4 -2 0 -6Z" transform="translate(${130+(j-1.5)*6} 150)" fill="${['#ffd25a','#ff9a3c','#ff5a3c','#ffd25a'][j]}" ${fxs(0,0,(j-1.5)*6,26+j*5,.55+j*.06,1.6)}/>`).join(''),900);
+}
+function press(code){
+  if(!els)return;
+  const k=KMAP[code]||LETTERS[Math.floor(Math.random()*LETTERS.length)],now=performance.now();
+  for(const [n,dx] of pickOf(cur)(k)){const p=P[n];if(!p)continue;p.tx=k.cx+dx;p.ty=k.cy-1;p.lift=1;p.t=now;}
+  const el=els.svg.querySelector(`.key[data-code="${k.code}"]`);
+  setTimeout(()=>{ // the key bounces and clicks when the paw / beak / tail lands on it
+    clickFor(code);keyPopup(k,code);
+    if(el){el.classList.remove('hit');void el.getBoundingClientRect();el.classList.add('hit');}
+  },cur.hoof?70:cur.peck?60:30);
+  (cur.fx?cur.fx(k):[]).forEach(f=>effect(f,k));
+  mood(code);
+}
+
+/* ---- eyes (and head) follow the mouse ---- */
+let mouse=null;const look={x:0,y:0};
+function toView([rx,ry]){const k=300/innerWidth,top=innerHeight-innerWidth*272/300;return [rx*k,(ry-top)*k];}
+function follow(){
+  let tx=0,ty=0;
+  if(mouse){
+    const [vx,vy]=toView(mouse),dx=vx-130,dy=vy-(cur.eyeY||104),d=Math.hypot(dx,dy)||1,m=Math.min(1,d/120)*4.6;
+    tx=dx/d*m;ty=dy/d*m*.8;
+  }
+  look.x+=(tx-look.x)*.2;look.y+=(ty-look.y)*.2;
+  const t=`translate(${look.x.toFixed(2)} ${look.y.toFixed(2)})`;
+  els.face.querySelectorAll('.eyes,.blinkEyes').forEach(g=>g.setAttribute('transform',t));
+  if(!E.H)els.head.setAttribute('transform',`translate(${(look.x*.7).toFixed(2)} ${(look.y*.5).toFixed(2)}) rotate(${(look.x*1.1).toFixed(2)} 120 150)`);
+}
+/* clicks pass through the transparent parts of the window; only the drawing itself catches them */
+let ignoring=false;
+function hitTest([rx,ry]){
+  const el=document.elementFromPoint(rx,ry);
+  const over=!!(el&&el.closest&&el.closest('#pet svg')&&el.tagName.toLowerCase()!=='svg');
+  if(over===ignoring){ignoring=!over;win.setIgnoreCursorEvents(ignoring).catch(()=>{});}
+}
+
+function loop(now){
+  if(els){
+    for(const n in E){
+      const e=E[n],p=P[n];
+      if(now-p.t>e.hold){p.tx=e.home[0];p.ty=e.home[1];}
+      p.x+=(p.tx-p.x)*e.speed;p.y+=(p.ty-p.y)*e.speed;p.lift*=.8;
+      const y=p.y-p.lift*e.lift;
+      if(e.kind==='head'){els.head.setAttribute('transform',headXf(e,[p.x,y]));continue;}
+      const g=els[n];
+      if(e.taper){const t=tube(taperPts(e,[p.x,y]));g.querySelector('.tf').setAttribute('d',t.fill);g.querySelector('.te').setAttribute('d',t.edge);continue;}
+      const d=e.kind==='tail'?tailD(e.base,[p.x,y]):armD(n,[p.x,y]);
+      g.querySelector('.ao').setAttribute('d',d);g.querySelector('.af').setAttribute('d',d);
+      const pw=g.querySelector('.pw');if(pw)pw.setAttribute('transform',`translate(${p.x.toFixed(1)} ${y.toFixed(1)})`);
+    }
+    follow();
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---- mood + things it says ---- */
+const SLEEP_MS=3*60*1000;
+let keys=[],session=Date.now(),lastCtrl=0,lastAlt=0,idleSaid=false;
+const morningDay={v:''};
+/* reactions to shortcuts: returns true when it already said something */
+function shortcut(code,now){
+  if(code.startsWith('Control')){lastCtrl=now;return false;}
+  if(code.startsWith('Alt')){lastAlt=now;return false;}
+  const ctrl=now-lastCtrl<700;
+  const r=(cat,face)=>{if(say(cat,pick(LINES[cat]))){if(face)flash(face,1200);return true;}return false;};
+  if(ctrl&&code==='KeyC')return r('copy','surprised');
+  if(ctrl&&code==='KeyV')return r('paste','grumpy');
+  if(ctrl&&code==='KeyZ')return r('undo','shy');
+  if(ctrl&&code==='KeyS')return r('save','happy');
+  if(code==='Tab'&&now-lastAlt<700)return r('alttab','surprised');
+  if(code==='PrintScreen')return r('shot','love');
+  if(code==='CapsLock')return r('caps','surprised');
+  return false;
+}
+function mood(code){
+  const now=Date.now();
+  if(now-lastKey>60000)session=now;
+  idleSaid=false;
+  keys=keys.filter(t=>now-t<60000);keys.push(now);
+  const day=new Date().toDateString();
+  if(morningDay.v!==day&&new Date().getHours()<11&&say('morning',pick(LINES.morning),{force:true})){morningDay.v=day;flash('happy',1400);}
+  if(shortcut(code,now)){lastKey=now;return;}
+  if(ex==='sleepy'){flash('surprised',1200);say('wake',pick(LINES.wake),{force:true});}
+  else if(code==='Backspace'){
+    bs=bs.filter(t=>now-t<3000);bs.push(now);
+    if(bs.length>=6){flash('cry',1400);say('bs',pick(LINES.bs));}
+    else if(bs.length>=4){flash('grumpy',1100);say('bs',pick(LINES.bs));}
+  }
+  else if(code==='Enter'&&now>exUntil){flash('happy',700);if(Math.random()<.12)say('enter',pick(LINES.enter));}
+  const burst=keys.filter(t=>now-t<5000).length;
+  if(keys.length>200&&say('much',pick(LINES.much)))flash('grumpy',1500);
+  else if(burst>40&&say('fast',pick(LINES.fast)))flash('surprised',1300);
+  else if(now-session>25*60000&&say('long',pick(LINES.long)))flash('shy',1500);
+  else if(Math.random()<.004){const r=Math.random();say('rand',r<.4?pick(OWN[cur.id]):r<.8?pick(TREND):pick(LINES.rand));}
+  lastKey=now;
+}
+setInterval(()=>{
+  const now=Date.now();if(now<exUntil)return;
+  if(now-lastKey<1500)setFace('focus');
+  else if(now-Math.max(lastKey,lastPet)>SLEEP_MS)setFace('sleepy');
+  else setFace('idle');
+  /* left alone for a while (but not asleep yet): say something once */
+  const quiet=now-Math.max(lastKey,lastPet);
+  if(!idleSaid&&quiet>90000&&quiet<SLEEP_MS-20000&&say('idle',pick(LINES.idle)))idleSaid=true;
+},250);
+setInterval(()=>{if(!els||!['idle','focus'].includes(ex))return;els.svg.classList.add('blinking');setTimeout(()=>els.svg.classList.remove('blinking'),150);},3400);
+/* time-of-day lines, each at most once per day (late: once per 45 min) while someone is typing */
+const saidToday={};
+setInterval(()=>{
+  const d=new Date(),day=d.toDateString(),h=d.getHours()+d.getMinutes()/60,wd=d.getDay(),active=Date.now()-lastKey<120000;
+  const once=(key,list)=>{if(saidToday[key]===day)return;if(say('time',pick(list)))saidToday[key]=day;};
+  if(!active)return;
+  if(h>=11.5&&h<12.25)once('lunch',LINES.lunch);
+  else if(wd===5&&h>=15)once('fri',LINES.fri);
+  else if(wd===1&&h>=8&&h<10)once('mon',LINES.mon);
+  else if(h>=18.5&&Date.now()-(saidToday.lateAt||0)>45*60000&&say('time',pick(LINES.late)))saidToday.lateAt=Date.now();
+},30000);
+
+/* ---- mouse: drag to move, click to pet, right-click for the menu ---- */
+let down=null;
+$pet.addEventListener('mousedown',e=>{if(e.button===0)down={x:e.screenX,y:e.screenY};});
+window.addEventListener('mousemove',e=>{
+  if(down&&Math.abs(e.screenX-down.x)+Math.abs(e.screenY-down.y)>4){down=null;flash('surprised',1200);say('drag',pick(LINES.drag),{force:true});win.startDragging();}
+});
+window.addEventListener('mouseup',()=>{
+  if(!down)return;down=null;lastPet=Date.now();
+  flash(Math.random()<.5?'love':'shy',1600);
+  say('pet',Math.random()<.35?SOUND[cur.id]:pick(LINES.pet),{force:true,ms:2600});
+  if(cur.id==='mao'||cur.id==='dan')play('purr',.5);
+});
+window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu');});
+
+(async()=>{
+  const s=await invoke('get_settings');
+  soundOn=s.sound!==false;popupsOn=s.popups!==false;
+  cur=A.find(a=>a.id===s.animal)||A[3];
+  mount();requestAnimationFrame(loop);
+  loadSounds();
+  say('greet',`${SOUND[cur.id]} Tui là ${cur.name} nè, gõ phụ bạn nha!`,{force:true,ms:4500});
+  await listen('key',e=>press(e.payload));
+  await listen('cursor',e=>{mouse=e.payload;hitTest(mouse);});
+  await listen('sound',e=>{soundOn=!!e.payload;});
+  await listen('popups',e=>{popupsOn=!!e.payload;});
+  await listen('animal',e=>{
+    cur=A.find(a=>a.id===e.payload)||cur;mount();flash('happy',1200);
+    say('greet',`${SOUND[cur.id]} ${cur.name} tới rồi đây!`,{force:true,ms:3500});
+  });
+})();

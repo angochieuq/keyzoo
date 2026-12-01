@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>12 Con Giáp</title>
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:default}
+/* the pet sits at the bottom; the strip above it is for the speech bubble */
+#pet{position:absolute;left:0;bottom:0;width:100vw;height:calc(100vw * 272 / 300)}
+#pet svg{width:100%;height:100%;display:block;overflow:visible}
+/* left / bottom / --tx are set from JS so the tail points at the animal's head and the bubble never leaves the window */
+#bubble{position:absolute;z-index:2;left:4px;bottom:200px;transform:scale(.5);transform-origin:var(--tx,50%) 100%;max-width:calc(100vw - 8px);width:max-content;
+  box-sizing:border-box;padding:.4em .75em .45em;background:#fff;color:#2b2230;border:2px solid #3a2b33;border-radius:14px;
+  font:700 4.3vw/1.3 "Segoe UI","Segoe UI Emoji",system-ui,sans-serif;text-align:center;box-shadow:0 3px 0 rgba(0,0,0,.18);
+  opacity:0;pointer-events:none;transition:opacity .15s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+#bubble.show{opacity:1;transform:scale(1)}
+/* tail: outline triangle + white triangle, both entirely below the bubble so they never cover the text */
+#bubble::before,#bubble::after{content:"";position:absolute;top:100%;width:0;height:0;border-style:solid;border-color:transparent;border-bottom:0}
+#bubble::before{left:calc(var(--tx,50%) - 9px);border-width:10px 9px 0;border-top-color:#3a2b33}
+#bubble::after{left:calc(var(--tx,50%) - 6.5px);margin-top:-2px;border-width:7.5px 6.5px 0;border-top-color:#fff}
+/* animation (same as the approved draft) */
+.breath{transform-box:view-box;transform-origin:130px 200px;animation:breath 3.2s ease-in-out infinite}
+@keyframes breath{50%{transform:scale(1.018,1.012)}}
+.blinkEyes{display:none}
+.blinking .eyes{display:none}.blinking .blinkEyes{display:inline}
+/* keycap bounce: press down, spring back past rest, settle */
+.key .top{transform-box:view-box}
+.key.hit .top{animation:keyb .28s ease-out}
+@keyframes keyb{0%{transform:translateY(0)}22%{transform:translateY(2.8px);filter:brightness(.82)}52%{transform:translateY(-1.2px);filter:brightness(1.12)}76%{transform:translateY(.5px)}100%{transform:translateY(0)}}
+.wag{transform-box:fill-box;transform-origin:0% 100%}
+.wagging .wag{animation:wag .16s ease-in-out infinite alternate}
+.wing{transform-box:fill-box;transform-origin:90% 10%}
+.flapping .wing{animation:flap .12s ease-in-out infinite alternate}
+@keyframes flap{from{transform:rotate(0)}to{transform:rotate(28deg)}}
+@keyframes wag{from{transform:rotate(-14deg)}to{transform:rotate(12deg)}}
+.kb{transform-box:view-box}
+.shake .kb{animation:shake .26s linear}
+@keyframes shake{20%{transform:translate(-2.5px,1px)}40%{transform:translate(2.5px,-1px)}60%{transform:translate(-2px,1px)}80%{transform:translate(1.5px,0)}}
+.fx>g>*{transform-box:fill-box;transform-origin:center;animation:fx var(--t,.7s) ease-out forwards}
+/* key label popup: pops in, floats up, fades */
+.fx .pop{animation:pop .8s ease-out forwards}
+@keyframes pop{0%{transform:translate(0,4px) scale(.4);opacity:0}15%{transform:translate(0,-4px) scale(1.12);opacity:1}35%{transform:translate(0,-8px) scale(1)}100%{transform:translate(var(--dx),-30px) scale(.9);opacity:0}}
+@keyframes fx{from{opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(var(--s,1.6));opacity:0}}
+</style>
+</head>
+<body>
+<div id="bubble"></div>
+<div id="pet"></div>
+<script src="zodiac.js"></script>
+<script src="lines.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

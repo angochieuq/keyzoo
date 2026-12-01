@@ -1,0 +1,7 @@
+# build output
+app/node_modules/
+app/src-tauri/target/
+app/src-tauri/gen/
+dist/
+# local test screenshots
+.playwright-mcp/

@@ -1,0 +1,403 @@
+// 12 Con Giáp: transparent always-on-top desktop pet that types along with the user.
+// The Rust side owns the window, the tray/right-click menu, saved settings and the global
+// keyboard hook. Key presses are forwarded to the page only as a key *position* code
+// (e.g. "KeyA", "Enter"); nothing typed is stored or sent anywhere.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use serde::{Deserialize, Serialize};
+use std::{fs, path::PathBuf, sync::Mutex};
+use tauri::{
+    menu::{CheckMenuItem, CheckMenuItemBuilder, Menu, MenuBuilder, MenuItem, MenuItemBuilder, SubmenuBuilder},
+    tray::TrayIconBuilder,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow, Wry,
+};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+
+const ANIMALS: [(&str, &str); 12] = [
+    ("ty", "Tý – Chuột"),
+    ("suu", "Sửu – Trâu"),
+    ("dan", "Dần – Hổ"),
+    ("mao", "Mão – Mèo"),
+    ("thin", "Thìn – Rồng"),
+    ("ty2", "Tỵ – Rắn"),
+    ("ngo", "Ngọ – Ngựa"),
+    ("mui", "Mùi – Dê"),
+    ("than", "Thân – Khỉ"),
+    ("dau", "Dậu – Gà"),
+    ("tuat", "Tuất – Chó"),
+    ("hoi", "Hợi – Lợn"),
+];
+const SIZES: [(&str, &str, f64); 3] = [("s", "Nhỏ", 0.7), ("m", "Vừa", 1.0), ("l", "Lớn", 1.35)];
+const BASE_W: f64 = 300.0;
+const BASE_H: f64 = 360.0; // 272 for the pet + room above it for the speech bubble
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
+struct Settings {
+    animal: String,
+    size: String,
+    on_top: bool,
+    /// last window position (physical px); None = put it in the bottom-right corner
+    pos: Option<(i32, i32)>,
+    sound: bool,
+    /// float each pressed key's label above the keyboard
+    popups: bool,
+}
+impl Default for Settings {
+    fn default() -> Self {
+        Self { animal: "mao".into(), size: "m".into(), on_top: true, pos: None, sound: true, popups: true }
+    }
+}
+
+struct MenuParts {
+    menu: Menu<Wry>,
+    animals: Vec<CheckMenuItem<Wry>>,
+    sizes: Vec<CheckMenuItem<Wry>>,
+    top: CheckMenuItem<Wry>,
+    auto: CheckMenuItem<Wry>,
+    sound: CheckMenuItem<Wry>,
+    popups: CheckMenuItem<Wry>,
+    show: MenuItem<Wry>,
+}
+
+struct AppState {
+    path: PathBuf,
+    settings: Mutex<Settings>,
+    menu: Mutex<Option<MenuParts>>,
+}
+
+impl AppState {
+    fn save(&self) {
+        let s = self.settings.lock().unwrap().clone();
+        if let Ok(json) = serde_json::to_string_pretty(&s) {
+            let _ = fs::write(&self.path, json);
+        }
+    }
+}
+
+#[tauri::command]
+fn get_settings(state: State<AppState>) -> Settings {
+    state.settings.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn show_menu(window: WebviewWindow, state: State<AppState>) {
+    // clone and release the lock first: the popup runs a modal loop that dispatches menu events
+    let menu = state.menu.lock().unwrap().as_ref().map(|p| p.menu.clone());
+    if let Some(menu) = menu {
+        let _ = window.popup_menu(&menu);
+    }
+}
+
+fn apply_size(win: &WebviewWindow, size: &str) {
+    let k = SIZES.iter().find(|s| s.0 == size).map(|s| s.2).unwrap_or(1.0);
+    let _ = win.set_size(LogicalSize::new(BASE_W * k, BASE_H * k));
+}
+
+/// restore the saved position if it is still on a connected monitor, else bottom-right
+fn place(win: &WebviewWindow, pos: Option<(i32, i32)>) {
+    if let (Some((x, y)), Ok(mons)) = (pos, win.available_monitors()) {
+        let on_screen = mons.iter().any(|m| {
+            let (p, s) = (m.position(), m.size());
+            x + 40 >= p.x && y + 40 >= p.y && x + 40 <= p.x + s.width as i32 && y + 40 <= p.y + s.height as i32
+        });
+        if on_screen {
+            let _ = win.set_position(PhysicalPosition::new(x, y));
+            return;
+        }
+    }
+    place_bottom_right(win);
+}
+
+fn place_bottom_right(win: &WebviewWindow) {
+    if let (Ok(Some(m)), Ok(sz)) = (win.current_monitor(), win.outer_size()) {
+        let (mp, ms, sf) = (m.position(), m.size(), m.scale_factor());
+        let x = mp.x + ms.width as i32 - sz.width as i32 - (24.0 * sf) as i32;
+        let y = mp.y + ms.height as i32 - sz.height as i32 - (56.0 * sf) as i32; // clear the taskbar
+        let _ = win.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
+fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<MenuParts> {
+    let animals: Vec<CheckMenuItem<Wry>> = ANIMALS
+        .iter()
+        .map(|(id, name)| CheckMenuItemBuilder::with_id(format!("a:{id}"), *name).checked(*id == s.animal).build(app))
+        .collect::<Result<_, _>>()?;
+    let sizes: Vec<CheckMenuItem<Wry>> = SIZES
+        .iter()
+        .map(|(id, name, _)| CheckMenuItemBuilder::with_id(format!("s:{id}"), *name).checked(*id == s.size).build(app))
+        .collect::<Result<_, _>>()?;
+    let mut animal_menu = SubmenuBuilder::new(app, "Chọn con giáp");
+    for i in &animals {
+        animal_menu = animal_menu.item(i);
+    }
+    let mut size_menu = SubmenuBuilder::new(app, "Kích thước");
+    for i in &sizes {
+        size_menu = size_menu.item(i);
+    }
+    let top = CheckMenuItemBuilder::with_id("top", "Luôn nằm trên cùng").checked(s.on_top).build(app)?;
+    let auto = CheckMenuItemBuilder::with_id("auto", "Mở cùng Windows").checked(autostart).build(app)?;
+    let sound = CheckMenuItemBuilder::with_id("sound", "Tiếng gõ phím").checked(s.sound).build(app)?;
+    let popups = CheckMenuItemBuilder::with_id("popups", "Hiện chữ khi gõ").checked(s.popups).build(app)?;
+    let show = MenuItemBuilder::with_id("toggle", "Ẩn thú cưng").build(app)?;
+    let quit = MenuItemBuilder::with_id("quit", "Thoát").build(app)?;
+    let menu = MenuBuilder::new(app)
+        .item(&animal_menu.build()?)
+        .item(&size_menu.build()?)
+        .separator()
+        .item(&sound)
+        .item(&popups)
+        .item(&top)
+        .item(&auto)
+        .separator()
+        .item(&show)
+        .item(&quit)
+        .build()?;
+    Ok(MenuParts { menu, animals, sizes, top, auto, sound, popups, show })
+}
+
+fn on_menu(app: &AppHandle, id: &str) {
+    let st = app.state::<AppState>();
+    let Some(win) = app.get_webview_window("main") else { return };
+    let parts = st.menu.lock().unwrap();
+    let Some(p) = parts.as_ref() else { return };
+
+    if let Some(a) = id.strip_prefix("a:") {
+        st.settings.lock().unwrap().animal = a.to_string();
+        for (i, item) in p.animals.iter().enumerate() {
+            let _ = item.set_checked(ANIMALS[i].0 == a);
+        }
+        let _ = win.emit("animal", a);
+        let _ = win.show();
+    } else if let Some(sz) = id.strip_prefix("s:") {
+        st.settings.lock().unwrap().size = sz.to_string();
+        for (i, item) in p.sizes.iter().enumerate() {
+            let _ = item.set_checked(SIZES[i].0 == sz);
+        }
+        apply_size(&win, sz);
+    } else {
+        match id {
+            "top" => {
+                let mut s = st.settings.lock().unwrap();
+                s.on_top = !s.on_top;
+                let _ = p.top.set_checked(s.on_top);
+                let _ = win.set_always_on_top(s.on_top);
+            }
+            "sound" => {
+                let mut s = st.settings.lock().unwrap();
+                s.sound = !s.sound;
+                let _ = p.sound.set_checked(s.sound);
+                let _ = win.emit("sound", s.sound);
+            }
+            "popups" => {
+                let mut s = st.settings.lock().unwrap();
+                s.popups = !s.popups;
+                let _ = p.popups.set_checked(s.popups);
+                let _ = win.emit("popups", s.popups);
+            }
+            "auto" => {
+                let al = app.autolaunch();
+                let on = al.is_enabled().unwrap_or(false);
+                let _ = if on { al.disable() } else { al.enable() };
+                let _ = p.auto.set_checked(al.is_enabled().unwrap_or(!on));
+            }
+            "toggle" => {
+                let visible = win.is_visible().unwrap_or(true);
+                let _ = if visible { win.hide() } else { win.show() };
+                let _ = p.show.set_text(if visible { "Hiện thú cưng" } else { "Ẩn thú cưng" });
+            }
+            "quit" => {
+                drop(parts);
+                st.save();
+                app.exit(0);
+                return;
+            }
+            _ => {}
+        }
+    }
+    drop(parts);
+    st.save();
+}
+
+/// Windows virtual-key code → DOM `KeyboardEvent.code` (what the page's keyboard map uses).
+/// Keys with no sensible name (media keys, IME packets…) return None and are not shown.
+fn vk_code(vk: u32) -> Option<String> {
+    let s = match vk {
+        0x41..=0x5A => return Some(format!("Key{}", vk as u8 as char)),
+        0x30..=0x39 => return Some(format!("Digit{}", vk - 0x30)),
+        0x60..=0x69 => return Some(format!("Numpad{}", vk - 0x60)),
+        0x70..=0x87 => return Some(format!("F{}", vk - 0x6F)),
+        0x08 => "Backspace",
+        0x09 => "Tab",
+        0x0D => "Enter",
+        0x10 | 0xA0 => "ShiftLeft",
+        0xA1 => "ShiftRight",
+        0x11 | 0xA2 => "ControlLeft",
+        0xA3 => "ControlRight",
+        0x12 | 0xA4 => "AltLeft",
+        0xA5 => "AltRight",
+        0x14 => "CapsLock",
+        0x1B => "Escape",
+        0x20 => "Space",
+        0x21 => "PageUp",
+        0x22 => "PageDown",
+        0x23 => "End",
+        0x24 => "Home",
+        0x25 => "ArrowLeft",
+        0x26 => "ArrowUp",
+        0x27 => "ArrowRight",
+        0x28 => "ArrowDown",
+        0x2C => "PrintScreen",
+        0x2D => "Insert",
+        0x2E => "Delete",
+        0x5B => "MetaLeft",
+        0x5C => "MetaRight",
+        0x6A => "NumpadMultiply",
+        0x6B => "NumpadAdd",
+        0x6D => "NumpadSubtract",
+        0x6E => "NumpadDecimal",
+        0x6F => "NumpadDivide",
+        0xBA => "Semicolon",
+        0xBB => "Equal",
+        0xBC => "Comma",
+        0xBD => "Minus",
+        0xBE => "Period",
+        0xBF => "Slash",
+        0xC0 => "Backquote",
+        0xDB => "BracketLeft",
+        0xDC | 0xE2 => "Backslash",
+        0xDD => "BracketRight",
+        0xDE => "Quote",
+        _ => return None,
+    };
+    Some(s.to_string())
+}
+
+/// Low-level keyboard hook. Only real key presses count: keys injected by software
+/// (UniKey/EVKey rewriting Vietnamese text with Backspace + Unicode packets, macros,
+/// on-screen keyboards) are skipped, and holding a key down counts once.
+#[cfg(windows)]
+mod key_hook {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::OnceLock;
+    use tauri::{AppHandle, Emitter};
+    use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CallNextHookEx, GetMessageW, SetWindowsHookExW, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL,
+        WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    };
+
+    static APP: OnceLock<AppHandle> = OnceLock::new();
+    static DOWN: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
+
+    unsafe extern "system" fn on_key(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+        if code >= 0 {
+            let k = &*(l as *const KBDLLHOOKSTRUCT);
+            let vk = (k.vkCode & 0xFF) as usize;
+            let msg = w as u32;
+            if k.flags & LLKHF_INJECTED == 0 {
+                if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
+                    if !DOWN[vk].swap(true, Ordering::Relaxed) {
+                        if let (Some(app), Some(c)) = (APP.get(), super::vk_code(k.vkCode)) {
+                            let _ = app.emit("key", c);
+                        }
+                    }
+                } else if msg == WM_KEYUP || msg == WM_SYSKEYUP {
+                    DOWN[vk].store(false, Ordering::Relaxed);
+                }
+            }
+        }
+        CallNextHookEx(std::ptr::null_mut(), code, w, l)
+    }
+
+    pub fn start(app: AppHandle) {
+        let _ = APP.set(app);
+        // the hook lives on its own thread, which must pump messages for Windows to call it
+        std::thread::spawn(|| unsafe {
+            if SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), std::ptr::null_mut(), 0).is_null() {
+                return;
+            }
+            let mut msg: MSG = std::mem::zeroed();
+            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {}
+        });
+    }
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+            }
+        }))
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
+        .invoke_handler(tauri::generate_handler![get_settings, show_menu])
+        .on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()))
+        .on_window_event(|win, ev| {
+            // save on every move so the spot survives shutdowns and crashes
+            if let tauri::WindowEvent::Moved(p) = ev {
+                if let Some(st) = win.app_handle().try_state::<AppState>() {
+                    st.settings.lock().unwrap().pos = Some((p.x, p.y));
+                    st.save();
+                }
+            }
+        })
+        .setup(|app| {
+            let dir = app.path().app_config_dir()?;
+            fs::create_dir_all(&dir)?;
+            let path = dir.join("settings.json");
+            let first_run = !path.exists();
+            let settings: Settings = fs::read_to_string(&path)
+                .ok()
+                .and_then(|t| serde_json::from_str(&t).ok())
+                .unwrap_or_default();
+
+            if first_run {
+                let _ = app.autolaunch().enable();
+            }
+            let autostart = app.autolaunch().is_enabled().unwrap_or(false);
+            let parts = build_menu(app.handle(), &settings, autostart)?;
+
+            TrayIconBuilder::with_id("tray")
+                .icon(app.default_window_icon().cloned().expect("app icon"))
+                .tooltip("12 Con Giáp")
+                .menu(&parts.menu)
+                .build(app)?;
+
+            let win = app.get_webview_window("main").expect("main window");
+            apply_size(&win, &settings.size);
+            let _ = win.set_always_on_top(settings.on_top);
+            place(&win, settings.pos);
+            let _ = win.show();
+
+            app.manage(AppState { path, settings: Mutex::new(settings), menu: Mutex::new(Some(parts)) });
+            app.state::<AppState>().save();
+
+            #[cfg(windows)]
+            key_hook::start(app.handle().clone());
+
+            // cursor position relative to the window (CSS px), so the eyes can follow the mouse
+            // and the page can let clicks through its transparent parts
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                let mut last = (f64::NAN, f64::NAN);
+                loop {
+                    std::thread::sleep(std::time::Duration::from_millis(40));
+                    let Some(w) = handle.get_webview_window("main") else { continue };
+                    if !w.is_visible().unwrap_or(false) {
+                        continue;
+                    }
+                    if let (Ok(c), Ok(p), Ok(sf)) = (handle.cursor_position(), w.outer_position(), w.scale_factor()) {
+                        let rel = (((c.x - p.x as f64) / sf).round(), ((c.y - p.y as f64) / sf).round());
+                        if rel != last {
+                            last = rel;
+                            let _ = w.emit("cursor", rel);
+                        }
+                    }
+                }
+            });
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running 12 Con Giap");
+}
