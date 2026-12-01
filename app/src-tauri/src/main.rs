@@ -11,7 +11,7 @@ use tauri::{
     tray::TrayIconBuilder,
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow, Wry,
 };
-use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_autostart::MacosLauncher;
 
 const ANIMALS: &[(&str, &str)] = &[
     ("ty", "Tý – Chuột"),
@@ -384,10 +384,9 @@ fn on_menu(app: &AppHandle, id: &str) {
                 let _ = win.emit("popups", s.popups);
             }
             "auto" => {
-                let al = app.autolaunch();
-                let on = al.is_enabled().unwrap_or(false);
-                let _ = if on { al.disable() } else { al.enable() };
-                let _ = p.auto.set_checked(al.is_enabled().unwrap_or(!on));
+                let on = autostart::enabled(app);
+                autostart::set(app, !on);
+                let _ = p.auto.set_checked(autostart::enabled(app));
             }
             "profile" | "remind" => {
                 let _ = win.show();
@@ -662,6 +661,104 @@ mod key_hook {
     }
 }
 
+/// Start at login. A normal process uses the autostart plugin (HKCU Run key). An administrator account runs KeyZoo
+/// elevated (manifest "highestAvailable"), and Windows does not start elevated programs from the Run key, so there
+/// a logon task "KeyZoo" with highest privileges is used instead (no UAC prompt at login).
+mod autostart {
+    use tauri::AppHandle;
+    use tauri_plugin_autostart::ManagerExt;
+
+    pub fn enabled(app: &AppHandle) -> bool {
+        #[cfg(windows)]
+        if task::elevated() {
+            return task::exists();
+        }
+        app.autolaunch().is_enabled().unwrap_or(false)
+    }
+
+    pub fn set(app: &AppHandle, on: bool) {
+        #[cfg(windows)]
+        if task::elevated() {
+            if on {
+                task::create();
+            } else {
+                task::delete();
+            }
+            let _ = app.autolaunch().disable(); // a Run entry would only fail at login
+            return;
+        }
+        let _ = if on { app.autolaunch().enable() } else { app.autolaunch().disable() };
+    }
+
+    /// elevated now but autostart was set up by an earlier, non-elevated run: move it to the logon task
+    pub fn migrate(app: &AppHandle) {
+        #[cfg(windows)]
+        if task::elevated() && app.autolaunch().is_enabled().unwrap_or(false) {
+            set(app, true);
+        }
+        let _ = app;
+    }
+
+    #[cfg(windows)]
+    mod task {
+        use std::os::windows::process::CommandExt;
+        use std::process::Command;
+        const NAME: &str = "KeyZoo";
+        const NO_WINDOW: u32 = 0x0800_0000;
+
+        pub fn elevated() -> bool {
+            unsafe { windows_sys::Win32::UI::Shell::IsUserAnAdmin() != 0 }
+        }
+        fn schtasks(args: &[&str]) -> bool {
+            Command::new("schtasks").args(args).creation_flags(NO_WINDOW).output().map(|o| o.status.success()).unwrap_or(false)
+        }
+        pub fn exists() -> bool {
+            schtasks(&["/Query", "/TN", NAME])
+        }
+        pub fn delete() {
+            schtasks(&["/Delete", "/TN", NAME, "/F"]);
+        }
+        /// logon task for this user, highest privileges, no time limit, also on battery
+        pub fn create() -> bool {
+            let Ok(exe) = std::env::current_exe() else { return false };
+            let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
+            let user = format!(
+                "{}\\{}",
+                std::env::var("USERDOMAIN").unwrap_or_default(),
+                std::env::var("USERNAME").unwrap_or_default()
+            );
+            let xml = format!(
+                r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>KeyZoo – thú cưng gõ phím</Description></RegistrationInfo>
+  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId><Delay>PT5S</Delay></LogonTrigger></Triggers>
+  <Principals><Principal id="Author"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Enabled>true</Enabled>
+  </Settings>
+  <Actions Context="Author"><Exec><Command>{exe}</Command></Exec></Actions>
+</Task>"#,
+                user = esc(&user),
+                exe = esc(&exe.to_string_lossy())
+            );
+            // schtasks wants the XML file in UTF-16 with a byte order mark
+            let path = std::env::temp_dir().join("keyzoo-task.xml");
+            let mut bytes = vec![0xFF, 0xFE];
+            bytes.extend(xml.encode_utf16().flat_map(|u| u.to_le_bytes()));
+            if std::fs::write(&path, bytes).is_err() {
+                return false;
+            }
+            let ok = schtasks(&["/Create", "/TN", NAME, "/XML", &path.to_string_lossy(), "/F"]);
+            let _ = std::fs::remove_file(&path);
+            ok
+        }
+    }
+}
+
 /// Versions before KeyZoo started at login under the name "12 Con Giap". Remove that entry so the old
 /// exe does not start next to this one; returns true if it was there (then autostart moves to KeyZoo).
 #[cfg(windows)]
@@ -711,9 +808,11 @@ fn main() {
             }
 
             if drop_legacy_autostart() || first_run {
-                let _ = app.autolaunch().enable();
+                autostart::set(app.handle(), true);
+            } else {
+                autostart::migrate(app.handle());
             }
-            let autostart = app.autolaunch().is_enabled().unwrap_or(false);
+            let autostart = autostart::enabled(app.handle());
             let parts = build_menu(app.handle(), &settings, autostart)?;
 
             TrayIconBuilder::with_id("tray")

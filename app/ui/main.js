@@ -333,9 +333,9 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
   await listen('remind',openRemind);
   await listen('flip',e=>{layoutKeys(KIND,e.payload);mount();});
   await listen('layout',e=>{layoutKeys(e.payload,FLIP);mount();});
-  await listen('key',e=>press(e.payload));
-  await listen('click',()=>{if($setup.hidden)press('Mouse');});
-  await listen('cursor',e=>{mouse=e.payload;hitTest(mouse);});
+  await listen('key',e=>{lastAct=Date.now();press(e.payload);});
+  await listen('click',()=>{lastAct=Date.now();if($setup.hidden)press('Mouse');});
+  await listen('cursor',e=>{mouse=e.payload;hitTest(mouse);lastAct=Date.now();});
   await listen('soundkind',e=>{soundKind=e.payload;soundOn=soundKind!=='off';clickFor('KeyA');});
   await listen('troll',e=>{trollOn=!!e.payload;});
   await listen('popups',e=>{popupsOn=!!e.payload;});
@@ -398,14 +398,18 @@ const ALERT={
   water:['💧','Uống nước thôi!'],stand:['🧘','Đứng dậy vận động!'],eyes:['👀','Cho mắt nghỉ xíu!'],custom:['📝','Nhắc nhở'],
   soon:['🎒','Còn 5 phút tan làm!'],off:['🏃','Hết giờ làm rồi!'],
 };
-const $alert=document.getElementById('alert');let alertKey=null;
+const $alert=document.getElementById('alert');let alertKey=null,lastAct=Date.now(),earned=false;
+/* what the "done" button says, and reminders KeyZoo can see were done by itself: away from keyboard and mouse long enough */
+const DONE_BTN={water:'Đã uống nước 💧',eyes:'Đã nghỉ mắt 👀',stand:'Đã vận động 🧘',custom:'Xong rồi ✓',soon:'Xủi thôi! 🏃',off:'Xủi thôi! 🏃'};
+const AWAY={eyes:[20000,'Hoặc rời bàn phím và chuột 20 giây, tui tự biết.'],stand:[120000,'Hoặc đứng dậy rời máy 2 phút, tui tự biết.']};
 /* face held while a reminder is waiting */
 const STATE_FACE={water:'thirsty',eyes:'strain',stand:'stiff',custom:'surprised',soon:'happy',off:'happy'};
 function remindNow(k){
   const [icon,title]=ALERT[k],work=k==='soon'||k==='off';
   document.getElementById('aicon').textContent=icon;document.getElementById('atitle').textContent=title;
   document.getElementById('amsg').textContent=k==='custom'?(rem.text||'Tới giờ rồi nè!'):fill(pick(REMIND[k]));
-  document.getElementById('adone').textContent=work?'Xủi thôi! 🏃':'Xong rồi ✓';
+  document.getElementById('adone').textContent=DONE_BTN[k];
+  document.getElementById('ahint').textContent=AWAY[k]?AWAY[k][1]:'';earned=false;lastAct=Date.now();
   document.getElementById('asnooze').textContent=work?'Làm thêm chút 😢':"Nhắc lại sau 5'";
   alertKey=null;setFace('surprised');exUntil=Infinity;
   if(soundKind!=='off')synth('chime',.6);
@@ -415,18 +419,34 @@ function remindNow(k){
   ignoring=false;win.setIgnoreCursorEvents(false).catch(()=>{});
 }
 const DONE={water:['revive',900,'Ực ực… sống lại rồi! 💧'],eyes:[null,0,'Mắt sáng trở lại rồi! ✨'],stand:['stretch',1000,'Rắc rắc… đã cái lưng! 🙆'],
-  custom:[null,0,null],soon:['runaway',1800,'Chuẩn bị xủi nè! 🎒'],off:['runaway',1800,'Về thôi về thôi! 🏃💨']};
+  custom:[null,0,null],soon:[null,0,'Chuẩn bị xủi nè! 🎒'],off:['runaway',1800,'Về thôi về thôi! 🏃💨']};
 function closeAlert(done){
   const k=alertKey||Object.keys(STATE_FACE).find(x=>els.svg.classList.contains('st-'+x));
   $alert.hidden=true;alertKey=null;exUntil=0;
   for(const x in STATE_FACE)els.svg.classList.remove('st-'+x);
-  if(!done&&RKEYS.includes(k))due[k]=Date.now()+300000; // snooze 5 minutes
+  const wasDemo=demo;demo=null;
+  if(wasDemo)setTimeout(()=>{rdraft=wasDemo;$rtext.value=wasDemo.text;$wend.value=wasDemo.work_end;paintRemind();$remind.hidden=false;},done?1800:400);
+  else if(!done&&RKEYS.includes(k))due[k]=Date.now()+300000; // snooze 5 minutes
   if(done){const [anim,ms,line]=DONE[k]||[];if(anim)playAnim(anim,ms);flash('love',1500);
     say('pet',line||`Giỏi quá ${who()}! 💖`,{force:true,ms:2600});if(k==='water')effect('star',KMAP.Space);}
   else if(k==='off'||k==='soon'){flash('cry',1500);say('pet','Tư bản lại thắng rồi… 😢',{force:true,ms:2500});}
   else flash('sleepy',1200);
 }
 document.getElementById('adone').addEventListener('click',()=>closeAlert(true));
+/* ▶ in the reminder card: show that reminder right now; the card comes back afterwards with what was being edited */
+let demo=null;
+$remind.addEventListener('click',e=>{
+  const b=e.target.closest('[data-try]');if(!b)return;
+  demo={...rdraft,text:$rtext.value,work_end:$wend.value};$remind.hidden=true;
+  const keep=rem.text;rem.text=$rtext.value.trim()||'Ví dụ: gọi khách lúc 3 giờ chiều';remindNow(b.dataset.try);rem.text=keep;
+});
+/* eyes / stand: being away long enough counts as done; the pet thanks the user when they come back */
+setInterval(()=>{
+  if($alert.hidden||!AWAY[alertKey])return;
+  const idle=Date.now()-lastAct;
+  if(idle>=AWAY[alertKey][0])earned=true;
+  else if(earned&&idle<3000)closeAlert(true);
+},1000);
 document.getElementById('asnooze').addEventListener('click',()=>closeAlert(false));
 /* away for 5+ minutes: hold the reminder and give it within ~15 s of coming back */
 setInterval(()=>{

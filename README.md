@@ -21,6 +21,8 @@ Vào mục [**Releases**](../../releases/latest):
 
 > **Windows:** lần đầu chạy, SmartScreen có thể cảnh báo vì file chưa có chữ ký số. Bấm **More info → Run anyway**.
 >
+> **Quyền admin (Windows):** tài khoản admin sẽ được hỏi UAC khi mở KeyZoo bằng tay; KeyZoo chạy quyền admin để thú cưng thấy cả phím gõ trong các cửa sổ chạy admin. "Mở cùng Windows" khi đó dùng Task Scheduler (tác vụ *KeyZoo*), bật máy không bị hỏi. Tài khoản thường chạy bình thường, không bị hỏi gì. Lưu ý: khi KeyZoo chạy quyền admin, UniKey/EVKey cũng phải chạy quyền admin thì mới gõ được dấu trong ô *Đặt Tên - Màu Sắc* và *Nhắc nhở*.
+>
 > **macOS:** app chưa được Apple ký nên lần đầu mở sẽ bị chặn. Chuột phải vào KeyZoo → **Open** → **Open**. Nếu báo "bị hỏng", chạy `xattr -cr /Applications/KeyZoo.app` trong Terminal. Sau đó bật KeyZoo trong **System Settings → Privacy & Security → Input Monitoring** (và **Accessibility** nếu được hỏi), nếu không thú cưng sẽ không thấy phím bạn gõ.
 >
 > **Linux:** cần phiên đăng nhập X11, hoặc app chạy qua XWayland. Trên Wayland thuần, thú cưng có thể không thấy phím gõ ở các app khác. Nền trong suốt cần trình quản lý cửa sổ có compositor (GNOME, KDE đều có sẵn).
