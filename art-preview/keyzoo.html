@@ -10,9 +10,10 @@ h2{margin:8px 0}
 <div id="out"></div>
 <script src="../app/ui/zodiac.js"></script>
 <script>
-/* Preview of every pet from the app's own art (app/ui/zodiac.js). ?names=1 shows sample name tags. */
-const tags=new URLSearchParams(location.search).has('names')?['Mít','Trâu Cày','Hổ Báo','Mochi','Rồng Con','Bé Xanh','Phi Phi','Bông','Khỉ Lắc','Ò Ó O','Vàng','Ụt Ịt','Bông Gòn','Chill','Bông','Ranh','Lạch Bạch','Ộp','Phát Tài']:[];
-document.getElementById('out').innerHTML=`<div class="row">`+A.map((a,i)=>`<div class="c">${art({...a,...(tags[i]&&{tag:tags[i]})},'happy')}${a.name.includes(a.chi)||a.chi===a.name?a.name:a.chi+" · "+a.name}</div>`).join('')+'</div>';
+/* Preview of every pet from the app's own art (app/ui/zodiac.js). ?names=1 shows sample name tags, ?full=1 the whole body. */
+if(new URLSearchParams(location.search).has('full'))setFull(true);
+const tags=new URLSearchParams(location.search).has('names')?['Mít','Trâu Cày','Hổ Báo','Mochi','Rồng Con','Bé Xanh','Phi Phi','Bông','Khỉ Lắc','Ò Ó O','Vàng','Ụt Ịt','Bông Gòn','Chill','Bông','Ranh','Lạch Bạch','Ộp','Phát Tài','Đá Cuội','Moo','Ớt','Từ Từ','Bản Đôn','Leng Keng','Bé Dép','Chặc Chặc','Mầm']:[];
+document.getElementById('out').innerHTML=`<div class="row">`+A.map((a,i)=>`<div class="c">${art({...a,...(tags[i]&&{tag:tags[i]})},'idle')}${a.name.includes(a.chi)||a.chi===a.name?a.name:a.chi+" · "+a.name}</div>`).join('')+'</div>';
 fitTags(document.body);
 </script>
 </body></html>

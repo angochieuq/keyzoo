@@ -1933,11 +1933,12 @@ dependencies = [
 
 [[package]]
 name = "keyzoo"
-version = "1.8.1"
+version = "2.0.0"
 dependencies = [
  "device_query",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",

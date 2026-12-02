@@ -6,7 +6,7 @@
 <style>
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:default}
 /* the pet sits at the bottom; the strip above it is for the speech bubble */
-#pet{position:absolute;left:0;bottom:0;width:100vw;height:calc(100vw * 272 / 300)}
+#pet{position:absolute;left:0;bottom:0;width:100vw;height:calc(100vw * var(--vh,272) / 300)}
 #pet svg{width:100%;height:100%;display:block;overflow:visible}
 /* left / bottom / --tx are set from JS so the tail points at the animal's head and the bubble never leaves the window */
 #bubble{position:absolute;z-index:2;left:4px;bottom:200px;transform:scale(.5);transform-origin:var(--tx,50%) 100%;max-width:calc(100vw - 8px);width:max-content;
@@ -25,7 +25,10 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
 .card .t{font-size:4.6vw}
 .card .lb{font-size:3.4vw;color:#6b6070;margin-top:.3vw}
 .card .two{display:grid;grid-template-columns:1fr 1fr;gap:2vw}
-.card .two label{display:grid;gap:.8vw;font-size:3.4vw;color:#6b6070}
+.card .two label,.card .stack label{display:grid;gap:.8vw;font-size:3.4vw;color:#6b6070}
+.card .pvrow{display:grid;grid-template-columns:46% 1fr;gap:2.4vw;align-items:center;position:sticky;top:-3vw;z-index:1;background:#fff;padding:1.4vw 0;border-bottom:1px solid #eee6ea}
+.card .stack{display:grid;gap:1.6vw}
+#pv svg{width:100%;height:auto;display:block;background:#e6f5ff;border-radius:10px}
 .card input{font:inherit;font-size:3.9vw;color:#2b2230;padding:1.4vw 2vw;border:2px solid #d9d2dc;border-radius:8px;outline:none;min-width:0}
 .card input:focus{border-color:#f2a356}
 .card button{font:inherit;cursor:pointer;border:2px solid #d9d2dc;border-radius:999px;background:#fff;color:inherit;padding:.8vw 2.6vw}
@@ -35,6 +38,10 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
 .card .sw button.auto{background:conic-gradient(#f2a356 0 25%,#66c845 0 50%,#5b8def 0 75%,#f39bb2 0)}
 .card .sw [aria-pressed="true"]{outline:2px solid #3a2b33;outline-offset:1px}
 .card .act{display:flex;justify-content:flex-end;gap:2vw;margin-top:1vw}
+.card .pk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.2vw;margin:.6vw 0 1.4vw}
+.card .pk button{display:grid;justify-items:center;gap:.2vw;padding:.6vw .4vw 1vw;border-radius:12px;font-size:2.7vw;line-height:1.1;font-weight:600}
+.card .pk button:hover{border-color:#f2a356}
+.card .pk svg{width:100%;height:auto;display:block}
 /* reminder: a big notice that stays until the user answers it */
 #alert{top:2vw;grid-template-columns:auto 1fr;align-items:center;column-gap:2.6vw;row-gap:1vw;padding:2.6vw 3vw;background:linear-gradient(#fff9e6,#ffffff);border:3px solid #f2a356;
   box-shadow:0 0 0 4px rgba(242,163,86,.25),0 6px 0 rgba(0,0,0,.18);animation:alertIn .45s cubic-bezier(.3,1.6,.5,1),alertNudge 2.6s ease-in-out .6s infinite}
@@ -54,7 +61,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
 .card select:focus{border-color:#f2a356}
 .card .ok{background:#f2a356;border-color:#3a2b33;color:#fff}
 /* whip overlay: hidden until a lash plays */
-#whip{position:absolute;inset:0;width:100vw;height:120vw;bottom:0;top:auto;pointer-events:none;z-index:4;overflow:visible}
+#whip{position:absolute;left:0;top:0;width:100vw;height:120vw;pointer-events:none;z-index:4;overflow:visible}
 #whip .lash{opacity:0}
 #whip .lash path:first-child{stroke-dasharray:260;stroke-dashoffset:260}
 #whip .lash.go{animation:lashShow .65s linear}
@@ -112,11 +119,13 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
 <div id="bubble"></div>
 <form id="setup" class="card" hidden autocomplete="off">
   <b class="t">Làm quen nha! 🐾</b>
-  <div class="two"><label>Tên của bạn<input id="nm" maxlength="20" placeholder="VD: Lan" spellcheck="false"></label>
-    <label>Tên thú cưng<input id="pn" maxlength="12" spellcheck="false"></label></div>
+  <!-- live preview of the pet with what is being chosen; stays in view while the options scroll -->
+  <div class="pvrow"><div id="pv"></div><div class="stack"><label>Tên của bạn<input id="nm" maxlength="20" placeholder="VD: Lan" spellcheck="false"></label>
+    <label>Tên thú cưng<input id="pn" maxlength="12" spellcheck="false"></label></div></div>
   <div class="lb">Gọi bạn là</div><div class="chips" id="call"></div>
   <input id="callx" maxlength="16" placeholder="Hoặc tự ghi: ox húi, bx hơm…" spellcheck="false">
   <div class="lb">Thú cưng xưng là</div><div class="chips" id="selfc"></div>
+  <div class="lb">Màu lông con này</div><div class="sw" id="fur"></div>
   <div class="lb">Màu bàn phím</div><div class="sw" id="kb"></div>
   <div class="lb">Màu vòng cổ</div><div class="sw" id="collar"></div>
   <div class="act"><button type="button" id="skip">Để sau</button><button type="submit" class="ok">Lưu</button></div>
@@ -131,6 +140,12 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
   <div class="rrow"><span>🏃 Tan làm <small>(báo trước 5')</small></span><span class="rr"><input id="wend" type="time"><button type="button" class="try" data-try="off" title="Xem thử">▶</button></span></div>
   <div class="act"><button type="button" id="rskip">Để sau</button><button type="submit" class="ok">Lưu</button></div>
 </form>
+<div id="picker" class="card" hidden role="dialog" aria-labelledby="pktitle">
+  <b class="t" id="pktitle">Chọn con vật 🐾</b>
+  <div class="lb">12 con giáp</div><div class="pk" id="pk1"></div>
+  <div class="lb">Bạn mới</div><div class="pk" id="pk2"></div>
+  <div class="act"><button type="button" id="pkclose">Đóng</button></div>
+</div>
 <div id="alert" class="card" hidden role="alertdialog" aria-labelledby="atitle">
   <div class="ai" id="aicon"></div><b class="at" id="atitle"></b><div class="am" id="amsg"></div><div class="ah" id="ahint"></div>
   <div class="act"><button type="button" id="asnooze"></button><button type="button" class="ok" id="adone"></button></div>
@@ -146,6 +161,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
       <text y="7" text-anchor="middle" font-family="Segoe UI Black,Arial Black,sans-serif" font-weight="900" font-size="15" fill="#e8463a" stroke="#111" stroke-width="1.4" paint-order="stroke">CHÁT!</text></g></g></g>
 </svg>
 <script src="zodiac.js"></script>
+<script src="roles.js"></script>
 <script src="lines.js"></script>
 <script src="main.js"></script>
 </body>

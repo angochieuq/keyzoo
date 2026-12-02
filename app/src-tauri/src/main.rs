@@ -1,17 +1,20 @@
 // KeyZoo: transparent always-on-top desktop pet that types along with the user.
 // The Rust side owns the window, the tray/right-click menu, saved settings and the global
 // keyboard hook. Key presses are forwarded to the page only as a key *position* code
-// (e.g. "KeyA", "Enter"); nothing typed is stored or sent anywhere.
+// (e.g. "KeyA", "Enter"); nothing typed is stored or sent anywhere. The only network use is the update
+// check against github.com (see updater.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, fs, path::PathBuf, sync::Mutex};
 use tauri::{
-    menu::{CheckMenuItem, CheckMenuItemBuilder, Menu, MenuBuilder, MenuItem, MenuItemBuilder, SubmenuBuilder},
+    menu::{Menu, MenuBuilder, MenuItemBuilder},
     tray::TrayIconBuilder,
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow, Wry,
 };
 use tauri_plugin_autostart::MacosLauncher;
+
+mod updater;
 
 const ANIMALS: &[(&str, &str)] = &[
     ("ty", "Tý – Chuột"),
@@ -26,7 +29,7 @@ const ANIMALS: &[(&str, &str)] = &[
     ("dau", "Dậu – Gà"),
     ("tuat", "Tuất – Chó"),
     ("hoi", "Hợi – Lợn"),
-    // not zodiac: shown after a separator
+    // not zodiac: the picker shows them in their own group
     ("panda", "Gấu trúc"),
     ("capy", "Capybara"),
     ("tho", "Thỏ"),
@@ -34,8 +37,16 @@ const ANIMALS: &[(&str, &str)] = &[
     ("canhcut", "Chim cánh cụt"),
     ("ech", "Ếch"),
     ("thantai", "Mèo thần tài"),
+    ("raica", "Rái cá"),
+    ("hama", "Hà mã lùn"),
+    ("gautrucdo", "Gấu trúc đỏ"),
+    ("luoi", "Con lười"),
+    ("voi", "Voi con"),
+    ("tuanloc", "Tuần lộc"),
+    ("gian", "Gián"),
+    ("thanlan", "Thằn lằn"),
+    ("vit", "Vịt vàng"),
 ];
-const ZODIAC: usize = 12;
 /// key sound packs: "kb" = recorded mechanical clicks, the others are generated in the page
 const SOUNDS: [(&str, &str); 7] = [
     ("kb", "Bàn phím cơ (cóc cóc)"),
@@ -50,6 +61,16 @@ const KEYBOARDS: [(&str, &str); 2] = [("65", "65% (gọn)"), ("108", "108 phím 
 const SIZES: [(&str, &str, f64); 3] = [("s", "Nhỏ", 0.7), ("m", "Vừa", 1.0), ("l", "Lớn", 1.35)];
 const BASE_W: f64 = 300.0;
 const BASE_H: f64 = 360.0; // 272 for the pet + room above it for the speech bubble
+/// "Hiện cả thân": the keyboard sits lower so the whole animal shows; the page scene grows from 272 to 324
+const FULL_EXTRA_H: f64 = 52.0;
+
+/// one more self-written reminder (the "+" button in the settings window)
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+struct Note {
+    every: u32,
+    text: String,
+}
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
@@ -62,10 +83,12 @@ struct Remind {
     text: String,
     /// end of the working day "HH:MM" ("" = off): a heads-up 5 minutes before, then "time to go"
     work_end: String,
+    /// further self-written reminders, each with its own interval
+    more: Vec<Note>,
 }
 impl Default for Remind {
     fn default() -> Self {
-        Self { water: 60, stand: 120, eyes: 30, custom: 0, text: String::new(), work_end: "18:00".into() }
+        Self { water: 60, stand: 120, eyes: 30, custom: 0, text: String::new(), work_end: "18:00".into(), more: Vec::new() }
     }
 }
 impl Remind {
@@ -96,6 +119,8 @@ struct Settings {
     /// keyboard kind ("65" compact or "108" full size) and whether it is turned to face the animal
     kb_layout: String,
     flip: bool,
+    /// show the whole sitting animal (keyboard lower, window taller), like Clack Clack
+    full_body: bool,
     /// reminder intervals in minutes (0 = off)
     remind: Remind,
     /// keyboard accent and collar colours, "#rrggbb" or "" for the animal's own
@@ -103,6 +128,12 @@ struct Settings {
     collar: String,
     /// pet name per animal id, shown on the collar tag
     pets: HashMap<String, String>,
+    /// coat colour chosen per animal ("#rrggbb")
+    furs: HashMap<String, String>,
+    /// office role, gender look and personality (ids from ui/roles.js, "" = none); each is chosen on its own
+    role: String,
+    gender: String,
+    persona: String,
     /// the "get to know you" card was shown once
     asked: bool,
 }
@@ -121,32 +152,24 @@ impl Default for Settings {
             selfcall: String::new(),
             kb_layout: "65".into(),
             flip: false,
+            full_body: false,
             remind: Remind::default(),
             kb: String::new(),
             collar: String::new(),
             pets: HashMap::new(),
+            furs: HashMap::new(),
+            role: String::new(),
+            gender: String::new(),
+            persona: String::new(),
             asked: false,
         }
     }
 }
 
-struct MenuParts {
-    menu: Menu<Wry>,
-    animals: Vec<CheckMenuItem<Wry>>,
-    sizes: Vec<CheckMenuItem<Wry>>,
-    layouts: Vec<CheckMenuItem<Wry>>,
-    top: CheckMenuItem<Wry>,
-    flip: CheckMenuItem<Wry>,
-    auto: CheckMenuItem<Wry>,
-    sounds: Vec<CheckMenuItem<Wry>>,
-    popups: CheckMenuItem<Wry>,
-    show: MenuItem<Wry>,
-}
-
 struct AppState {
     path: PathBuf,
     settings: Mutex<Settings>,
-    menu: Mutex<Option<MenuParts>>,
+    menu: Menu<Wry>,
 }
 
 impl AppState {
@@ -174,6 +197,8 @@ fn save_profile(
     collar: String,
     animal: String,
     pet: String,
+    fur: String,
+    app: AppHandle,
     state: State<AppState>,
 ) {
     let colour = |c: &str| c.is_empty() || (c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|h| h.is_ascii_hexdigit()));
@@ -198,65 +223,224 @@ fn save_profile(
         if pet.is_empty() {
             s.pets.remove(&animal);
         } else {
-            s.pets.insert(animal, pet);
+            s.pets.insert(animal.clone(), pet);
+        }
+        if fur.is_empty() {
+            s.furs.remove(&animal);
+        } else if colour(&fur) {
+            s.furs.insert(animal, fur);
         }
     }
     s.asked = true;
     drop(s);
-    state.save();
+    push(&app);
 }
 
 /// the settings card is open (true) or closed (false): see key_hook::pause
+/// Older page code asks to pause the key hook while a text box is in use. Raw Input needs no pause.
 #[tauri::command]
 fn pause_keys(pause: bool) {
-    #[cfg(windows)]
-    key_hook::pause(pause);
     let _ = pause;
 }
 
 /// save the reminder card: minutes per reminder (capped at 8 hours) and the custom text
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-fn save_reminders(water: u32, stand: u32, eyes: u32, custom: u32, text: String, work_end: String, state: State<AppState>) {
+fn save_reminders(water: u32, stand: u32, eyes: u32, custom: u32, text: String, work_end: String, more: Option<Vec<Note>>, app: AppHandle, state: State<AppState>) {
     let m = |v: u32| v.min(480);
-    let text: String = text.trim().chars().filter(|c| !c.is_control()).take(60).collect();
+    let clean = |t: &str| -> String { t.trim().chars().filter(|c| !c.is_control()).take(60).collect() };
+    let text = clean(&text);
     // "HH:MM" with a real hour and minute, anything else = off
     let ok = |t: &str| {
         let (h, mm) = t.split_once(':').unwrap_or(("x", "x"));
         h.len() == 2 && mm.len() == 2 && h.parse::<u8>().is_ok_and(|h| h < 24) && mm.parse::<u8>().is_ok_and(|m| m < 60)
     };
     let work_end = if ok(&work_end) { work_end } else { String::new() };
-    state.settings.lock().unwrap().remind = Remind { water: m(water), stand: m(stand), eyes: m(eyes), custom: m(custom), text, work_end };
-    state.save();
+    let mut s = state.settings.lock().unwrap();
+    // a caller that does not know about the extra reminders keeps them as they are
+    let more = match more {
+        Some(l) => l.iter().take(8).map(|n| Note { every: m(n.every), text: clean(&n.text) }).collect(),
+        None => s.remind.more.clone(),
+    };
+    s.remind = Remind { water: m(water), stand: m(stand), eyes: m(eyes), custom: m(custom), text, work_end, more };
+    drop(s);
+    push(&app);
 }
 
 #[tauri::command]
 fn show_menu(window: WebviewWindow, state: State<AppState>) {
-    // clone and release the lock first: the popup runs a modal loop that dispatches menu events
-    let menu = state.menu.lock().unwrap().as_ref().map(|p| p.menu.clone());
-    if let Some(menu) = menu {
-        let _ = window.popup_menu(&menu);
+    let _ = window.popup_menu(&state.menu);
+}
+
+/// save, then hand the page everything again: every change made in the settings window shows on the pet at once
+fn push(app: &AppHandle) {
+    let st = app.state::<AppState>();
+    st.save();
+    if let Some(w) = app.get_webview_window("main") {
+        let s = st.settings.lock().unwrap().clone();
+        let _ = w.emit("reload", s);
     }
 }
 
-fn apply_size(win: &WebviewWindow, size: &str) {
+/// One switch or choice from the settings window. Values come from a page, so each is checked against what exists.
+#[tauri::command]
+fn set_option(app: AppHandle, key: String, value: String) {
+    let Some(win) = app.get_webview_window("main") else { return };
+    let st = app.state::<AppState>();
+    let on = value == "1";
+    // resizing moves the window, and the Moved handler locks the settings too: resize only after this lock is gone
+    let mut resize = false;
+    {
+        let mut s = st.settings.lock().unwrap();
+        match key.as_str() {
+            "animal" if ANIMALS.iter().any(|a| a.0 == value) => s.animal = value,
+            "sound" if SOUNDS.iter().any(|a| a.0 == value) => s.sound_kind = value,
+            "kb" if KEYBOARDS.iter().any(|a| a.0 == value) => s.kb_layout = value,
+            "size" if SIZES.iter().any(|a| a.0 == value) => {
+                s.size = value;
+                resize = true;
+            }
+            // the page owns the id lists; an id it does not know simply shows nothing
+            "role" | "gender" | "persona" if value.len() <= 16 && value.chars().all(|c| c.is_ascii_alphanumeric()) => match key.as_str() {
+                "role" => s.role = value,
+                "gender" => s.gender = value,
+                _ => s.persona = value,
+            },
+            "flip" => s.flip = on,
+            "popups" => s.popups = on,
+            "top" => {
+                s.on_top = on;
+                let _ = win.set_always_on_top(on);
+            }
+            "full" => {
+                s.full_body = on;
+                resize = true;
+            }
+            "auto" => autostart::set(&app, on),
+            _ => return,
+        }
+    }
+    if resize {
+        let (size, full) = {
+            let s = st.settings.lock().unwrap();
+            (s.size.clone(), s.full_body)
+        };
+        resize_keep_bottom(&win, &size, full);
+    }
+    push(&app);
+}
+
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> bool {
+    autostart::enabled(&app)
+}
+
+/// "Xem thử" next to a reminder in the settings window
+#[tauri::command]
+fn try_remind(app: AppHandle, kind: String) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.emit("try", kind);
+    }
+}
+
+#[tauri::command]
+fn check_update_now(app: AppHandle) {
+    std::thread::spawn(move || check_update(&app, true));
+}
+
+/// the one big settings window (menu "Cài đặt…"); a second request brings the open one to the front
+fn open_settings(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("settings") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    // WebView2 refuses a second window in the same data folder unless it starts with the very same browser arguments
+    let args = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()).unwrap_or_default();
+    let made = tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App("settings.html".into()))
+        .additional_browser_args(&args)
+        .title("KeyZoo – Cài đặt")
+        .inner_size(880.0, 640.0)
+        .min_inner_size(680.0, 480.0)
+        .center()
+        .build();
+    if let Err(e) = made {
+        eprintln!("settings window: {e}");
+    }
+}
+
+fn apply_size(win: &WebviewWindow, size: &str, full: bool) {
     let k = SIZES.iter().find(|s| s.0 == size).map(|s| s.2).unwrap_or(1.0);
-    let _ = win.set_size(LogicalSize::new(BASE_W * k, BASE_H * k));
+    let _ = win.set_size(LogicalSize::new(BASE_W * k, (BASE_H + if full { FULL_EXTRA_H } else { 0.0 }) * k));
+}
+
+/// resize from the menu, keeping the bottom edge (where the pet sits) in place
+fn resize_keep_bottom(win: &WebviewWindow, size: &str, full: bool) {
+    let before = (win.outer_position(), win.outer_size(), win.scale_factor());
+    apply_size(win, size, full);
+    if let (Ok(p), Ok(old), Ok(sf)) = before {
+        let k = SIZES.iter().find(|s| s.0 == size).map(|s| s.2).unwrap_or(1.0);
+        let new_h = ((BASE_H + if full { FULL_EXTRA_H } else { 0.0 }) * k * sf).round() as i32;
+        let _ = win.set_position(PhysicalPosition::new(p.x, p.y + old.height as i32 - new_h));
+    }
 }
 
 /// restore the saved position if it is still on a connected monitor, else bottom-right
 fn place(win: &WebviewWindow, pos: Option<(i32, i32)>) {
-    if let (Some((x, y)), Ok(mons)) = (pos, win.available_monitors()) {
-        let on_screen = mons.iter().any(|m| {
-            let (p, s) = (m.position(), m.size());
-            x + 40 >= p.x && y + 40 >= p.y && x + 40 <= p.x + s.width as i32 && y + 40 <= p.y + s.height as i32
-        });
-        if on_screen {
-            let _ = win.set_position(PhysicalPosition::new(x, y));
-            return;
-        }
+    if let Some((x, y)) = pos.filter(|&(x, y)| on_a_screen(win, x, y)) {
+        let _ = win.set_position(PhysicalPosition::new(x, y));
+        return;
     }
     place_bottom_right(win);
+}
+
+fn on_a_screen(win: &WebviewWindow, x: i32, y: i32) -> bool {
+    win.available_monitors().map(|mons| mons.iter().any(|m| {
+        let (p, s) = (m.position(), m.size());
+        x + 40 >= p.x && y + 40 >= p.y && x + 40 <= p.x + s.width as i32 && y + 40 <= p.y + s.height as i32
+    })).unwrap_or(true)
+}
+
+/// Every few seconds: keep the pet on screen. Windows 11 users saw it vanish while the app kept running:
+/// another always-on-top app took the top spot, "show desktop" minimized it, or a screen was unplugged
+/// and it was left outside every monitor. A pet the user hid from the menu stays hidden.
+fn keep_visible(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(5));
+        let Some(win) = app.get_webview_window("main") else { continue };
+        if !win.is_visible().unwrap_or(false) {
+            continue;
+        }
+        let on_top = app.try_state::<AppState>().map(|s| s.settings.lock().unwrap().on_top).unwrap_or(true);
+        #[cfg(windows)]
+        if let Ok(h) = win.hwnd() {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{
+                IsIconic, SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+                SW_SHOWNOACTIVATE,
+            };
+            let h = h.0 as windows_sys::Win32::Foundation::HWND;
+            unsafe {
+                if IsIconic(h) != 0 {
+                    ShowWindow(h, SW_SHOWNOACTIVATE);
+                }
+                if on_top {
+                    // back to the top of the always-on-top group, without taking focus
+                    SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
+                }
+            }
+        }
+        #[cfg(not(windows))]
+        if win.is_minimized().unwrap_or(false) {
+            let _ = win.unminimize();
+        }
+        if let Ok(p) = win.outer_position() {
+            if !on_a_screen(&win, p.x, p.y) {
+                place_bottom_right(&win);
+            }
+        }
+    });
 }
 
 fn place_bottom_right(win: &WebviewWindow) {
@@ -268,147 +452,55 @@ fn place_bottom_right(win: &WebviewWindow) {
     }
 }
 
-fn build_menu(app: &AppHandle, s: &Settings, autostart: bool) -> tauri::Result<MenuParts> {
-    let animals: Vec<CheckMenuItem<Wry>> = ANIMALS
-        .iter()
-        .map(|(id, name)| CheckMenuItemBuilder::with_id(format!("a:{id}"), *name).checked(*id == s.animal).build(app))
-        .collect::<Result<_, _>>()?;
-    let sizes: Vec<CheckMenuItem<Wry>> = SIZES
-        .iter()
-        .map(|(id, name, _)| CheckMenuItemBuilder::with_id(format!("s:{id}"), *name).checked(*id == s.size).build(app))
-        .collect::<Result<_, _>>()?;
-    let mut animal_menu = SubmenuBuilder::new(app, "Chọn con vật");
-    for (n, i) in animals.iter().enumerate() {
-        if n == ZODIAC {
-            animal_menu = animal_menu.separator();
-        }
-        animal_menu = animal_menu.item(i);
-    }
-    let mut size_menu = SubmenuBuilder::new(app, "Kích thước");
-    for i in &sizes {
-        size_menu = size_menu.item(i);
-    }
-    let top = CheckMenuItemBuilder::with_id("top", "Luôn nằm trên cùng").checked(s.on_top).build(app)?;
-    let auto = CheckMenuItemBuilder::with_id("auto", "Mở cùng Windows").checked(autostart).build(app)?;
-    let sounds: Vec<CheckMenuItem<Wry>> = SOUNDS
-        .iter()
-        .map(|(id, name)| CheckMenuItemBuilder::with_id(format!("snd:{id}"), *name).checked(*id == s.sound_kind).build(app))
-        .collect::<Result<_, _>>()?;
-    let mut sound_menu = SubmenuBuilder::new(app, "Tiếng gõ phím");
-    for i in &sounds {
-        sound_menu = sound_menu.item(i);
-    }
-    let sound_menu = sound_menu.build()?;
-    let popups = CheckMenuItemBuilder::with_id("popups", "Hiện chữ khi gõ").checked(s.popups).build(app)?;
-    let profile = MenuItemBuilder::with_id("profile", "Đặt Tên - Màu Sắc…").build(app)?;
-    let remind = MenuItemBuilder::with_id("remind", "Nhắc nhở…").build(app)?;
-    let flip = CheckMenuItemBuilder::with_id("flip", "Quay về phía thú cưng").checked(s.flip).build(app)?;
-    let layouts: Vec<CheckMenuItem<Wry>> = KEYBOARDS
-        .iter()
-        .map(|(id, name)| CheckMenuItemBuilder::with_id(format!("kb:{id}"), *name).checked(*id == s.kb_layout).build(app))
-        .collect::<Result<_, _>>()?;
-    let mut kb_menu = SubmenuBuilder::new(app, "Bàn phím");
-    for i in &layouts {
-        kb_menu = kb_menu.item(i);
-    }
-    let kb_menu = kb_menu.separator().item(&flip).build()?;
-    let show = MenuItemBuilder::with_id("toggle", "Ẩn thú cưng").build(app)?;
+/// right-click / tray menu: everything else lives in the settings window
+fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let settings = MenuItemBuilder::with_id("settings", "Cài đặt…").build(app)?;
+    let update = MenuItemBuilder::with_id("update", format!("Kiểm tra cập nhật (đang v{})", updater::CURRENT)).build(app)?;
     let quit = MenuItemBuilder::with_id("quit", "Thoát").build(app)?;
-    let menu = MenuBuilder::new(app)
-        .item(&animal_menu.build()?)
-        .item(&size_menu.build()?)
-        .item(&kb_menu)
-        .item(&profile)
-        .item(&remind)
-        .separator()
-        .item(&sound_menu)
-        .item(&popups)
-        .item(&top)
-        .item(&auto)
-        .separator()
-        .item(&show)
-        .item(&quit)
-        .build()?;
-    Ok(MenuParts { menu, animals, sizes, layouts, top, flip, auto, sounds, popups, show })
+    MenuBuilder::new(app).item(&settings).item(&update).separator().item(&quit).build()
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
-    let st = app.state::<AppState>();
-    let Some(win) = app.get_webview_window("main") else { return };
-    let parts = st.menu.lock().unwrap();
-    let Some(p) = parts.as_ref() else { return };
-
-    if let Some(a) = id.strip_prefix("a:") {
-        st.settings.lock().unwrap().animal = a.to_string();
-        for (item, (id, _)) in p.animals.iter().zip(ANIMALS) {
-            let _ = item.set_checked(*id == a);
+    match id {
+        "settings" => {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show(); // also the way back for a pet that went missing
+            }
+            open_settings(app);
         }
-        let _ = win.emit("animal", a);
-        let _ = win.show();
-    } else if let Some(k) = id.strip_prefix("snd:") {
-        st.settings.lock().unwrap().sound_kind = k.to_string();
-        for (item, (id, _)) in p.sounds.iter().zip(SOUNDS) {
-            let _ = item.set_checked(id == k);
+        "update" => {
+            let app = app.clone();
+            std::thread::spawn(move || check_update(&app, true));
         }
-        let _ = win.emit("soundkind", k);
-    } else if let Some(kb) = id.strip_prefix("kb:") {
-        st.settings.lock().unwrap().kb_layout = kb.to_string();
-        for (item, (k, _)) in p.layouts.iter().zip(KEYBOARDS) {
-            let _ = item.set_checked(k == kb);
+        "quit" => {
+            app.state::<AppState>().save();
+            app.exit(0);
         }
-        let _ = win.emit("layout", kb);
-    } else if let Some(sz) = id.strip_prefix("s:") {
-        st.settings.lock().unwrap().size = sz.to_string();
-        for (i, item) in p.sizes.iter().enumerate() {
-            let _ = item.set_checked(SIZES[i].0 == sz);
-        }
-        apply_size(&win, sz);
-    } else {
-        match id {
-            "top" => {
-                let mut s = st.settings.lock().unwrap();
-                s.on_top = !s.on_top;
-                let _ = p.top.set_checked(s.on_top);
-                let _ = win.set_always_on_top(s.on_top);
-            }
-            "popups" => {
-                let mut s = st.settings.lock().unwrap();
-                s.popups = !s.popups;
-                let _ = p.popups.set_checked(s.popups);
-                let _ = win.emit("popups", s.popups);
-            }
-            "auto" => {
-                let on = autostart::enabled(app);
-                autostart::set(app, !on);
-                let _ = p.auto.set_checked(autostart::enabled(app));
-            }
-            "profile" | "remind" => {
-                let _ = win.show();
-                let _ = win.set_focus();
-                let _ = win.emit(id, ());
-            }
-            "flip" => {
-                let mut s = st.settings.lock().unwrap();
-                s.flip = !s.flip;
-                let _ = p.flip.set_checked(s.flip);
-                let _ = win.emit("flip", s.flip);
-            }
-            "toggle" => {
-                let visible = win.is_visible().unwrap_or(true);
-                let _ = if visible { win.hide() } else { win.show() };
-                let _ = p.show.set_text(if visible { "Hiện thú cưng" } else { "Ẩn thú cưng" });
-            }
-            "quit" => {
-                drop(parts);
-                st.save();
-                app.exit(0);
-                return;
-            }
-            _ => {}
-        }
+        _ => {}
     }
-    drop(parts);
-    st.save();
+}
+
+/// Tell the page about a newer version. manual = asked from the menu, so also answer "up to date" or "offline".
+fn check_update(app: &AppHandle, manual: bool) -> bool {
+    let latest = updater::latest();
+    let ver = latest.as_deref().filter(|v| updater::newer(v, updater::CURRENT));
+    if ver.is_some() || manual {
+        let _ = app.emit("update", serde_json::json!({ "ver": ver, "current": updater::CURRENT, "offline": latest.is_none() }));
+    }
+    ver.is_some()
+}
+
+/// "Cập nhật ngay": download, check and start the new version, then quit this one
+#[tauri::command]
+async fn install_update(app: AppHandle, ver: String) -> Result<(), String> {
+    let res = tauri::async_runtime::spawn_blocking(move || updater::install(&ver)).await.map_err(|e| e.to_string())?;
+    // could not update by itself: open the download page so the user can do it by hand
+    let restart = res.inspect_err(|_| updater::open_page())?;
+    if restart {
+        app.state::<AppState>().save();
+        app.exit(0);
+    }
+    Ok(())
 }
 
 /// Windows virtual-key code → DOM `KeyboardEvent.code` (what the page's keyboard map uses).
@@ -538,74 +630,80 @@ mod key_poll {
                     }
                 }
                 keys = now;
-                // button_pressed[1] = left, [2] = right
-                let down = dev.get_mouse().button_pressed.iter().skip(1).take(2).any(|b| *b);
-                if down && !held {
-                    let _ = app.emit("click", ());
+                // button_pressed[1] = left, [2] = right; "click" says which ("L" / "R")
+                let b = dev.get_mouse().button_pressed;
+                let (l, r) = (b.get(1).copied().unwrap_or(false), b.get(2).copied().unwrap_or(false));
+                if (l || r) && !held {
+                    let _ = app.emit("click", if l { "L" } else { "R" });
                 }
-                held = down;
+                held = l || r;
             }
         });
     }
 }
 
-/// Low-level keyboard + mouse hooks. Mouse: only button presses are forwarded ("click").
-/// Keyboard: only real key presses count: keys injected by software
-/// (UniKey/EVKey rewriting Vietnamese text with Backspace + Unicode packets, macros,
-/// on-screen keyboards) are skipped, and holding a key down counts once.
+/// Keyboard: Raw Input. Mouse buttons: a low-level mouse hook.
+///
+/// The keyboard used to be a low-level hook (WH_KEYBOARD_LL) too. With that hook installed, UniKey/EVKey could not
+/// add Vietnamese accents in KeyZoo's own windows (proved by a live typing test: "aa" stayed "aa" with the hook,
+/// became "â" without it), and switching the hook off while a text box had the focus was never reliable.
+/// Raw Input only listens: it is not part of the chain a key travels through, so nothing can break.
+/// It also reports physical keys only, which is what the pet should react to (UniKey's own rewriting with
+/// Backspace + Unicode packets, macros and on-screen keyboards are not counted). Holding a key counts once.
 #[cfg(windows)]
 mod key_hook {
-    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{mpsc, OnceLock};
     use tauri::{AppHandle, Emitter};
     use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, GetMessageW, PeekMessageW, PostThreadMessageW, PM_NOREMOVE, SetWindowsHookExW, UnhookWindowsHookEx, KBDLLHOOKSTRUCT,
-        LLKHF_INJECTED, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_APP, WM_KEYDOWN, WM_KEYUP,
-        WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    use windows_sys::Win32::UI::Input::{
+        GetRawInputData, RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RIDEV_INPUTSINK, RID_INPUT, RIM_TYPEKEYBOARD,
     };
-    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CallNextHookEx, CreateWindowExW, DispatchMessageW, GetMessageW, SetWindowsHookExW, HWND_MESSAGE, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT,
+        WH_MOUSE_LL, WM_INPUT, WM_LBUTTONDOWN, WM_RBUTTONDOWN,
+    };
 
-    /// While our own window takes text (the settings card), the keyboard hook must be removed: with it installed in
-    /// the focused process, UniKey/EVKey stop adding Vietnamese accents there (found by testing, see main.js openSetup).
-    const PAUSE: u32 = WM_APP + 1;
-    const RESUME: u32 = WM_APP + 2;
-    static THREAD: AtomicU32 = AtomicU32::new(0);
-    /// wanted state, read by the hook thread when it starts: the page can ask for a pause (first-run card)
-    /// before that thread is running, and such a request must not be lost
-    static PAUSED: AtomicBool = AtomicBool::new(false);
-    pub fn pause(on: bool) {
-        PAUSED.store(on, Ordering::SeqCst);
-        let t = THREAD.load(Ordering::SeqCst);
-        if t != 0 {
-            unsafe { PostThreadMessageW(t, if on { PAUSE } else { RESUME }, 0, 0) };
+    /// Ok(code) = key, Err(right button?) = mouse click. The mouse hook callback only queues and returns, so it
+    /// never holds up the click.
+    static QUEUE: OnceLock<mpsc::Sender<Result<String, bool>>> = OnceLock::new();
+    static DOWN: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
+
+    /// Raw Input gives the plain Shift/Ctrl/Alt codes; the page wants left or right, told apart by the scan code
+    /// (right Shift = 0x36) or the "extended key" flag (right Ctrl / right Alt).
+    pub fn sided_vk(vk: u16, make: u16, e0: bool) -> u32 {
+        match vk {
+            0x10 => if make == 0x36 { 0xA1 } else { 0xA0 },
+            0x11 => if e0 { 0xA3 } else { 0xA2 },
+            0x12 => if e0 { 0xA5 } else { 0xA4 },
+            v => v as u32,
         }
     }
 
-    /// Hook callbacks only queue the event and return: Windows runs every low-level hook (UniKey's too) in a
-    /// chain while the key waits, and emitting to the page from inside the callback broke Vietnamese typing
-    /// in our own window. Some(code) = key, None = mouse click.
-    static QUEUE: OnceLock<mpsc::Sender<Option<String>>> = OnceLock::new();
-    static DOWN: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
-
-    unsafe extern "system" fn on_key(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
-        if code >= 0 {
-            let k = &*(l as *const KBDLLHOOKSTRUCT);
-            let vk = (k.vkCode & 0xFF) as usize;
-            let msg = w as u32;
-            if k.flags & LLKHF_INJECTED == 0 {
-                if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
-                    if !DOWN[vk].swap(true, Ordering::Relaxed) {
-                        if let (Some(q), Some(c)) = (QUEUE.get(), super::vk_code(k.vkCode)) {
-                            let _ = q.send(Some(c));
-                        }
-                    }
-                } else if msg == WM_KEYUP || msg == WM_SYSKEYUP {
-                    DOWN[vk].store(false, Ordering::Relaxed);
-                }
+    unsafe fn on_raw(l: LPARAM) {
+        let mut raw: RAWINPUT = std::mem::zeroed();
+        let mut size = std::mem::size_of::<RAWINPUT>() as u32;
+        let got = GetRawInputData(l as HRAWINPUT, RID_INPUT, &mut raw as *mut _ as *mut _, &mut size, std::mem::size_of::<RAWINPUTHEADER>() as u32);
+        if got == u32::MAX || raw.header.dwType != RIM_TYPEKEYBOARD {
+            return;
+        }
+        let k = raw.data.keyboard;
+        if k.VKey == 0 || k.VKey >= 0xFF {
+            return; // 0xFF: filler events some keyboards send with extended keys
+        }
+        // typed by software, not on a keyboard (no device): UniKey/EVKey rewriting a word with Backspace + Unicode packets
+        if k.VKey == 0xE7 || (raw.header.hDevice.is_null() && k.VKey == 0x08) {
+            return;
+        }
+        let (up, e0) = (k.Flags & 1 != 0, k.Flags & 2 != 0); // RI_KEY_BREAK, RI_KEY_E0
+        let vk = sided_vk(k.VKey, k.MakeCode, e0);
+        if up {
+            DOWN[(vk & 0xFF) as usize].store(false, Ordering::Relaxed);
+        } else if !DOWN[(vk & 0xFF) as usize].swap(true, Ordering::Relaxed) {
+            if let (Some(q), Some(c)) = (QUEUE.get(), super::vk_code(vk)) {
+                let _ = q.send(Ok(c));
             }
         }
-        CallNextHookEx(std::ptr::null_mut(), code, w, l)
     }
 
     unsafe extern "system" fn on_mouse(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -614,7 +712,7 @@ mod key_hook {
             let m = &*(l as *const MSLLHOOKSTRUCT);
             if m.flags & LLMHF_INJECTED == 0 {
                 if let Some(q) = QUEUE.get() {
-                    let _ = q.send(None);
+                    let _ = q.send(Err(msg == WM_RBUTTONDOWN));
                 }
             }
         }
@@ -622,34 +720,35 @@ mod key_hook {
     }
 
     pub fn start(app: AppHandle) {
-        let (tx, rx) = mpsc::channel::<Option<String>>();
+        let (tx, rx) = mpsc::channel::<Result<String, bool>>();
         let _ = QUEUE.set(tx);
         std::thread::spawn(move || {
             for ev in rx {
                 let _ = match ev {
-                    Some(code) => app.emit("key", code),
-                    None => app.emit("click", ()),
+                    Ok(code) => app.emit("key", code),
+                    Err(right) => app.emit("click", if right { "R" } else { "L" }),
                 };
             }
         });
-        // the hook lives on its own thread, which must pump messages for Windows to call it
+        // one thread owns the hidden message window (keyboard) and the mouse hook, and pumps their messages
         std::thread::spawn(|| unsafe {
-            let mut msg: MSG = std::mem::zeroed();
-            PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE); // create the queue before anyone posts to it
-            THREAD.store(GetCurrentThreadId(), Ordering::SeqCst);
-            let kb_hook = || SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), std::ptr::null_mut(), 0);
-            let mut kb = if PAUSED.load(Ordering::SeqCst) { std::ptr::null_mut() } else { kb_hook() };
+            let class: Vec<u16> = "Static".encode_utf16().chain(Some(0)).collect();
+            let hwnd = CreateWindowExW(0, class.as_ptr(), std::ptr::null(), 0, 0, 0, 0, 0, HWND_MESSAGE, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null());
+            // usage page 1 / usage 6 = keyboards; INPUTSINK = also while another window has the focus
+            let dev = RAWINPUTDEVICE { usUsagePage: 1, usUsage: 6, dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd };
+            let ok = RegisterRawInputDevices(&dev, 1, std::mem::size_of::<RAWINPUTDEVICE>() as u32);
+            #[cfg(debug_assertions)]
+            eprintln!("rawinput window {} registered {ok}", !hwnd.is_null());
+            let _ = ok;
             SetWindowsHookExW(WH_MOUSE_LL, Some(on_mouse), std::ptr::null_mut(), 0);
+            let mut msg: MSG = std::mem::zeroed();
             while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
-                // act on the latest wanted state, not on the message order
-                let want = PAUSED.load(Ordering::SeqCst);
-                if (msg.message == PAUSE || msg.message == RESUME) && want && !kb.is_null() {
-                    UnhookWindowsHookEx(kb);
-                    kb = std::ptr::null_mut();
-                } else if (msg.message == PAUSE || msg.message == RESUME) && !want && kb.is_null() {
-                    DOWN.iter().for_each(|d| d.store(false, Ordering::Relaxed)); // key-ups were missed while paused
-                    kb = kb_hook();
+                if msg.message == WM_INPUT {
+                    on_raw(msg.lParam);
+                    #[cfg(debug_assertions)]
+                    eprintln!("rawkey"); // self-test: a key was seen (never which one)
                 }
+                DispatchMessageW(&msg);
             }
         });
     }
@@ -775,9 +874,12 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![get_settings, show_menu, save_profile, save_reminders, pause_keys])
+        .invoke_handler(tauri::generate_handler![get_settings, show_menu, save_profile, save_reminders, pause_keys, install_update, set_option, get_autostart, try_remind, check_update_now])
         .on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()))
         .on_window_event(|win, ev| {
+            if win.label() != "main" {
+                return; // the settings window: its key-hook pause is handled by settings_guard()
+            }
             // save on every move so the spot survives shutdowns and crashes
             if let tauri::WindowEvent::Moved(p) = ev {
                 if let Some(st) = win.app_handle().try_state::<AppState>() {
@@ -787,6 +889,7 @@ fn main() {
             }
         })
         .setup(|app| {
+            updater::cleanup();
             let dir = app.path().app_config_dir()?;
             fs::create_dir_all(&dir)?;
             let path = dir.join("settings.json");
@@ -809,31 +912,79 @@ fn main() {
             } else {
                 autostart::migrate(app.handle());
             }
-            let autostart = autostart::enabled(app.handle());
-            let parts = build_menu(app.handle(), &settings, autostart)?;
+            let menu = build_menu(app.handle())?;
+            // first run: the settings window opens by itself to say hello
+            let greet = !std::mem::replace(&mut settings.asked, true);
 
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().cloned().expect("app icon"))
                 .tooltip("KeyZoo")
-                .menu(&parts.menu)
+                .menu(&menu)
                 .build(app)?;
 
             let win = app.get_webview_window("main").expect("main window");
-            apply_size(&win, &settings.size);
+            apply_size(&win, &settings.size, settings.full_body);
             let _ = win.set_always_on_top(settings.on_top);
             place(&win, settings.pos);
             let _ = win.show();
 
-            app.manage(AppState { path, settings: Mutex::new(settings), menu: Mutex::new(Some(parts)) });
+            app.manage(AppState { path, settings: Mutex::new(settings), menu });
             app.state::<AppState>().save();
+            if greet {
+                open_settings(app.handle());
+            }
 
+            // debug builds only: KEYZOO_TEST_OFF="hook,keep,guard" leaves parts out, to find what breaks Vietnamese typing
+            let off = |name: &str| cfg!(debug_assertions) && std::env::var("KEYZOO_TEST_OFF").is_ok_and(|v| v.split(',').any(|x| x == name));
             #[cfg(windows)]
-            key_hook::start(app.handle().clone());
+            if !off("hook") {
+                key_hook::start(app.handle().clone());
+            }
             #[cfg(not(windows))]
             key_poll::start(app.handle().clone());
             // macOS: no Dock icon, like the Windows build has no taskbar button
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
+            if !off("keep") {
+                keep_visible(app.handle().clone());
+            }
+            // debug builds only: put the caret in the name box of the settings window (typing self-test)
+            #[cfg(debug_assertions)]
+            if std::env::var("KEYZOO_TEST_FOCUS").is_ok() {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(6));
+                    if let Some(w) = handle.get_webview_window("settings") {
+                        let _ = w.set_focus();
+                        let _ = w.eval("const n=document.getElementById('nm');n.value='';n.focus();");
+                    }
+                });
+            }
+            // debug builds only: KEYZOO_TEST_OPTIONS="full=1,size=l" applies options a few seconds after start,
+            // off the main thread like a real click in the settings window (self-test for freezes)
+            #[cfg(debug_assertions)]
+            if let Ok(list) = std::env::var("KEYZOO_TEST_OPTIONS") {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                    for kv in list.split(',') {
+                        if let Some((k, v)) = kv.split_once('=') {
+                            set_option(handle.clone(), k.into(), v.into());
+                            std::thread::sleep(std::time::Duration::from_millis(700));
+                        }
+                    }
+                });
+            }
+
+            // look for a new version a minute after start, then every 3 hours; each version is offered once per run
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(60));
+                while !check_update(&handle, false) {
+                    std::thread::sleep(std::time::Duration::from_secs(3 * 3600));
+                }
+            });
 
             // cursor position relative to the window (CSS px), so the eyes can follow the mouse
             // and the page can let clicks through its transparent parts
@@ -863,6 +1014,18 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(windows)]
+    #[test]
+    fn raw_input_modifiers_get_a_side() {
+        use super::key_hook::sided_vk;
+        assert_eq!(sided_vk(0x10, 0x2A, false), 0xA0); // left Shift
+        assert_eq!(sided_vk(0x10, 0x36, false), 0xA1); // right Shift
+        assert_eq!(sided_vk(0x11, 0x1D, true), 0xA3); // right Ctrl
+        assert_eq!(sided_vk(0x12, 0x38, false), 0xA4); // left Alt
+        assert_eq!(sided_vk(0x41, 0x1E, false), 0x41); // A stays A
+        assert_eq!(super::vk_code(sided_vk(0x10, 0x36, false)).as_deref(), Some("ShiftRight"));
+    }
+
     #[test]
     fn dq_names_map_to_dom_codes() {
         for (n, c) in [("A", "KeyA"), ("Key7", "Digit7"), ("F12", "F12"), ("Numpad3", "Numpad3"), ("LShift", "ShiftLeft"),

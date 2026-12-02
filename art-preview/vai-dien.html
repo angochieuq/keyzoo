@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>KeyZoo – vai diễn (vị trí, giới tính)</title>
+<style>
+body{margin:0;padding:22px;background:#fff4dc;font-family:"Baloo 2","Segoe UI",sans-serif;color:#2b2230}
+h1{font-size:20px;margin:0 0 12px}
+.row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-bottom:22px}
+.c{background:#fff;border:3px solid #2b2230;border-radius:16px;box-shadow:4px 4px 0 #2b2230;padding:8px 6px 10px;text-align:center;min-width:0}
+.c svg{width:100%;height:auto;display:block}
+.c b{display:block;font-size:15px}.c i{display:block;font-size:12px;color:#7a5a20;font-style:normal}
+</style></head><body>
+<h1>28 vị trí trong công ty (con nào cũng nhận được vị trí nào)</h1><div class="row" id="roles"></div>
+<h1>Giới tính: Nam, Nữ, LGBT (chỉ đổi ngoại hình, ghép được với mọi vị trí)</h1><div class="row" id="gen" style="grid-template-columns:repeat(6,minmax(0,1fr))"></div>
+<script src="../app/ui/zodiac.js"></script>
+<script src="../app/ui/roles.js"></script>
+<script>
+/* drawn with the app's own code: art() from zodiac.js, dress() and roleFace() from roles.js */
+(()=>{
+layoutKeys('65',false);setFull(false);
+function card(box,a,role,gender,title,sub){
+  const g=KZX.gender(gender);
+  box.insertAdjacentHTML('beforeend',`<div class="c">${art({...a,...(g&&{collar:g.collar})},'idle')}<b>${title}</b><i>${sub}</i></div>`);
+  const svg=box.lastElementChild.querySelector('svg');KZX.dress(svg,a,{role,gender});
+  const rf=KZX.roleFace(a,role);if(rf)svg.querySelector('.face').innerHTML=rf;
+}
+const only=new URLSearchParams(location.search).get('con');
+KZX.roles.forEach((r,i)=>{const a=A.find(x=>x.id===only)||A[i%A.length];card(document.getElementById('roles'),a,r.id,'',r.name,'“'+r.quote+'”');});
+for(const [id,role] of [['mao',''],['tuat','than']])for(const g of KZX.genders)
+  card(document.getElementById('gen'),A.find(x=>x.id===id),role,g.id,g.label,(role?KZX.role(role).name+' · ':'')+A.find(x=>x.id===id).name);
+fitTags(document.body);
+})();
+</script></body></html>

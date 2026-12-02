@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>KeyZoo – 6 con mới</title>
+<style>
+body{margin:0;background:#cdeefc;font:600 13px "Segoe UI",system-ui,sans-serif;color:#2b2230;padding:12px}
+.row{display:grid;grid-template-columns:150px repeat(6,minmax(0,1fr));gap:6px;margin-bottom:8px;align-items:center}
+.c{background:#fff8;border-radius:12px;padding:4px;text-align:center}
+.c svg{width:100%;height:auto;display:block}
+b{font-size:15px}
+</style></head><body>
+<div id="out"></div>
+<script src="../app/ui/zodiac.js"></script>
+<script>
+/* The six pets added in v1.9.0, in several expressions, the last one with a long name tag. */
+const NEW=['raica','hama','gautrucdo','luoi','voi','vit'],EX=['idle','happy','focus','grumpy','thirsty','love'];
+document.getElementById('out').innerHTML=NEW.map(id=>{const a=A.find(x=>x.id===id);
+  return `<div class="row"><div><b>${a.name}</b><br>${a.how}</div>`+EX.map((e,i)=>`<div class="c">${art(i===5?{...a,tag:'Bông Bông Xinh'}:a,e)}${e}</div>`).join('')+'</div>';}).join('');
+fitTags(document.body);
+</script>
+</body></html>

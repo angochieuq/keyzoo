@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>KeyZoo – Cài đặt</title>
+<style>
+/* The one settings window: live preview of the pet on the left, every option on the right. Each change is saved
+   and shown on the real pet at once (Rust command set_option / save_profile / save_reminders). */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template-columns:300px 1fr;background:#fff8f0;color:#2b2230;font:500 14px/1.45 "Segoe UI",system-ui,sans-serif;user-select:none}
+aside{background:linear-gradient(#dff2ff,#eef9ff);border-right:2px solid #f0e2d6;padding:18px 16px;display:flex;flex-direction:column;align-items:center;gap:8px}
+aside h1{margin:0;font-size:20px;font-weight:800}
+#pv{width:100%;margin-top:auto}
+#pv svg{width:100%;height:auto;display:block;overflow:visible}
+#pvname{font-weight:800;font-size:16px}
+#pvhow{font-size:12.5px;color:#6b6070;text-align:center;min-height:54px}
+aside .ver{margin-top:auto;font-size:12px;color:#6b6070;display:grid;gap:6px;justify-items:center}
+main{overflow:auto;padding:16px 22px 28px}
+section{background:#fff;border:2px solid #f0e2d6;border-radius:16px;padding:14px 16px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:15.5px;font-weight:800}
+.lb{font-size:12.5px;color:#6b6070;margin:10px 0 5px}
+.lb:first-of-type{margin-top:0}
+button{font:inherit;cursor:pointer;border:2px solid #d9d2dc;border-radius:999px;background:#fff;color:inherit;padding:4px 13px}
+button:hover{border-color:#f2a356}
+[aria-pressed="true"]{border-color:#3a2b33;background:#fff1e0}
+.chips,.sw{display:flex;flex-wrap:wrap;gap:7px}
+.sw button{width:30px;height:30px;padding:0;background:var(--c)}
+.sw button.auto{background:#fff;font-size:15px;line-height:1;color:#6b6070}
+/* colour wheel: any colour at all (opens the system colour picker) */
+.sw label.wheel{position:relative;width:30px;height:30px;border-radius:50%;border:2px solid #d9d2dc;cursor:pointer;
+  background:conic-gradient(#ff4d4d,#ffd24d,#7be04d,#4dd9e0,#4d7bff,#c64dff,#ff4d9a,#ff4d4d)}
+.sw label.wheel:hover{border-color:#f2a356}
+.sw label.wheel.on{outline:2px solid #3a2b33;outline-offset:1px}
+.sw label.wheel i{position:absolute;inset:6px;border-radius:50%;background:var(--c,#fff);border:2px solid #fff}
+.sw label.wheel input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;padding:0;border:0}
+.sw [aria-pressed="true"]{outline:2px solid #3a2b33;outline-offset:1px}
+.pk{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:7px}
+.pk button{display:grid;justify-items:center;gap:1px;padding:4px 3px 6px;border-radius:14px;font-size:12px;font-weight:600;line-height:1.15}
+.pk svg{width:100%;height:auto;display:block;pointer-events:none}
+input[type=text],input[type=time],select{font:inherit;color:inherit;padding:6px 10px;border:2px solid #d9d2dc;border-radius:10px;background:#fff;outline:none;min-width:0}
+input:focus,select:focus{border-color:#f2a356}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two label{display:grid;gap:4px;font-size:12.5px;color:#6b6070}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0}
+.row .r{display:flex;gap:8px;align-items:center}
+.tog{display:flex;align-items:center;gap:9px;padding:5px 0;cursor:pointer}
+.tog input{width:38px;height:22px;appearance:none;background:#d9d2dc;border-radius:999px;position:relative;cursor:pointer;transition:background .15s;margin:0;flex:none}
+.tog input::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.tog input:checked{background:#f2a356}
+.tog input:checked::after{left:19px}
+.tog small{color:#6b6070;display:block}
+.try{color:#f08a24;border-color:#f2a356;padding:3px 11px}
+.note{font-size:12.5px;color:#8a5a14;background:#fff4dd;border-radius:10px;padding:6px 10px;margin-top:8px}
+.ok{background:#f2a356;border-color:#f2a356;color:#fff;font-weight:700}
+</style></head><body>
+<aside>
+  <h1>KeyZoo 🐾</h1>
+  <div id="pv"></div>
+  <div id="pvname"></div>
+  <div id="pvhow"></div>
+  <div class="ver"><span id="ver"></span><button type="button" id="upd">Kiểm tra cập nhật</button></div>
+</aside>
+<main>
+  <section><h2>Chọn con vật</h2>
+    <div class="lb">12 con giáp</div><div class="pk" id="pk1"></div>
+    <div class="lb">Bạn mới</div><div class="pk" id="pk2"></div></section>
+  <section><h2>Làm quen</h2>
+    <div class="two"><label>Tên của bạn<input type="text" id="nm" maxlength="20" placeholder="VD: Lan" spellcheck="false"></label>
+      <label>Tên thú cưng (con đang chọn)<input type="text" id="pn" maxlength="12" spellcheck="false"></label></div>
+    <div class="note">💡 Không gõ được chữ có dấu ở đây? Gõ ở chỗ khác (Zalo, Notepad…) rồi <b>dán vào</b> bằng Ctrl+V.</div>
+    <div class="lb">Gọi bạn là</div><div class="chips" id="call"></div>
+    <input type="text" id="callx" maxlength="16" placeholder="Hoặc tự ghi: ox húi, bx hơm…" spellcheck="false" style="margin-top:7px;width:100%">
+    <div class="lb">Thú cưng xưng là</div><div class="chips" id="selfc"></div></section>
+  <section><h2>Vai diễn</h2>
+    <div class="note">Ba mục này chọn riêng, ghép kiểu nào cũng được. Con vật nào cũng nhận được mọi vị trí.</div>
+    <div class="lb">Vị trí trong công ty <small id="roleq" style="color:#6b6070"></small></div><div class="chips" id="role"></div>
+    <div class="lb">Giới tính <small style="color:#6b6070">(chỉ đổi ngoại hình)</small></div><div class="chips" id="gender"></div>
+    <div class="lb">Tính cách <small style="color:#6b6070">(đổi câu thoại)</small></div><div class="chips" id="persona"></div></section>
+  <section><h2>Màu sắc</h2>
+    <div class="lb">Màu lông (con đang chọn)</div><div class="sw" id="fur"></div>
+    <div class="lb">Màu bàn phím</div><div class="sw" id="kbc"></div>
+    <div class="lb">Màu vòng cổ</div><div class="sw" id="collar"></div></section>
+  <section><h2>Hiển thị</h2>
+    <div class="lb">Kích thước</div><div class="chips" id="size"></div>
+    <div class="lb">Bàn phím</div><div class="chips" id="kb"></div>
+    <div style="margin-top:8px">
+    <label class="tog"><input type="checkbox" data-o="full"><span>Hiện cả thân<small>Thấy trọn con vật ngồi trên bàn phím, có cả chân</small></span></label>
+    <label class="tog"><input type="checkbox" data-o="flip"><span>Bàn phím quay về phía thú cưng</span></label>
+    <label class="tog"><input type="checkbox" data-o="popups"><span>Hiện chữ khi gõ và khi bấm chuột</span></label>
+    <label class="tog"><input type="checkbox" data-o="top"><span>Luôn nằm trên cùng</span></label></div></section>
+  <section><h2>Tiếng gõ phím</h2><div class="chips" id="sound"></div></section>
+  <section><h2>Nhắc nhở</h2>
+    <div class="row"><span>💧 Uống nước</span><span class="r"><select data-r="water"></select><button type="button" class="try" data-try="water">▶ Xem thử</button></span></div>
+    <div class="row"><span>👀 Cho mắt nghỉ</span><span class="r"><select data-r="eyes"></select><button type="button" class="try" data-try="eyes">▶ Xem thử</button></span></div>
+    <div class="row"><span>🧘 Đứng dậy vận động</span><span class="r"><select data-r="stand"></select><button type="button" class="try" data-try="stand">▶ Xem thử</button></span></div>
+    <div class="row"><span>📝 Lời nhắc tự ghi</span><span class="r"><select data-r="custom"></select><button type="button" class="try" data-try="custom">▶ Xem thử</button></span></div>
+    <input type="text" id="rtext" maxlength="60" placeholder="Ví dụ: gọi khách lúc 3 giờ chiều" spellcheck="false" style="width:100%;margin:4px 0 8px">
+    <div id="more"></div>
+    <button type="button" class="try" id="addnote" style="margin:0 0 10px">＋ Thêm lời nhắc tự ghi</button>
+    <div class="row"><span>🏃 Giờ tan làm <small style="color:#6b6070">(để trống = tắt)</small></span><span class="r"><input type="time" id="wend"><button type="button" class="try" data-try="soon">▶ Trước 5'</button><button type="button" class="try" data-try="off">▶ Đúng giờ</button></span></div></section>
+  <section><h2>Hệ thống</h2>
+    <label class="tog"><input type="checkbox" data-o="auto"><span>Mở cùng máy tính</span></label></section>
+</main>
+<script src="zodiac.js"></script>
+<script src="roles.js"></script>
+<script>
+(()=>{ // own scope: zodiac.js already owns short global names (S, A, …)
+const {invoke}=window.__TAURI__.core,$=id=>document.getElementById(id);
+const CALLS=['anh','chị','em','bạn','sếp','3by','ox','bx'],SELF=['','em','tui','tớ','bé'];
+const KBC=['','#f2a356','#e8463a','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#5e5868'];
+const FUR=['','#f6f2ef','#cbc5d8','#f3a550','#c58b5b','#f8bfcc','#c9b8f5','#9fd0f5','#9fe0b4','#f6dc6a'];
+const COLLAR=['','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#3a3550','#ffffff'];
+const SIZES=[['s','Nhỏ'],['m','Vừa'],['l','Lớn']],KBS2=[['65','65% (gọn)'],['108','108 phím (đầy đủ)']];
+const SOUNDS=[['kb','Bàn phím cơ (cóc cóc)'],['oo','Ớ ớ'],['whip','Quất roi (chát!)'],['boing','Boing boing'],['pop','Bong bóng (póc)'],['meo','Meo meo'],['off','Tắt tiếng']];
+const EVERY=[0,20,30,45,60,90,120];
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):s,esc=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let S,auto=false;
+const pet=()=>A.find(a=>a.id===S.animal)||A[3];
+
+/* chips / swatches: one group = one value; label omitted = a colour swatch */
+function group(id,list,value,label){
+  $(id).innerHTML=list.map(o=>{const [v,t]=Array.isArray(o)?o:[o,label?label(o):null];
+    return t!=null?`<button type="button" data-g="${id}" data-v="${esc(v)}" aria-pressed="${v===value}">${esc(t)}</button>`
+      :`<button type="button" data-g="${id}" data-v="${v}" aria-pressed="${v===value}" class="${v?'':'auto'}" style="--c:${v||'#fff'}" title="${v?'':'Màu gốc'}">${v?'':'↺'}</button>`;}).join('')+
+    (label||Array.isArray(list[0])?'':`<label class="wheel${value&&!list.includes(value)?' on':''}" style="--c:${value||'#fff'}" title="Chọn màu bất kỳ"><i></i><input type="color" data-w="${id}" value="${value||'#f2a356'}"></label>`);
+}
+function preview(){
+  layoutKeys(S.kb_layout,S.flip);setFull(S.full_body);
+  const a=pet(),tag=S.pets[a.id],fur=S.furs[a.id];
+  $('pv').innerHTML=art({...a,...(fur&&{fur}),...(S.kb&&{accent:S.kb}),...(S.collar?{collar:S.collar}:KZX.gender(S.gender)&&{collar:KZX.gender(S.gender).collar}),...(tag&&{tag})},S.role?'idle':'happy');
+  const sv=$('pv').querySelector('svg');KZX.dress(sv,a,S);const rf=KZX.roleFace(a,S.role);if(rf)sv.querySelector('.face').innerHTML=rf;fitTags($('pv'));
+  $('roleq').textContent=S.role&&KZX.role(S.role)?'“'+KZX.role(S.role).quote+'”':'';
+  $('pvname').textContent=tag||a.name;$('pvhow').textContent=a.howLong;
+}
+function paint(){
+  const a=pet();
+  for(const b of document.querySelectorAll('.pk [data-a]'))b.setAttribute('aria-pressed',b.dataset.a===S.animal);
+  group('call',CALLS,CALLS.includes(S.call)?S.call:null,cap);group('selfc',SELF,S.selfcall||'',v=>v?cap(v):'Tự động');
+  group('fur',FUR,S.furs[a.id]||'');group('kbc',KBC,S.kb||'');group('collar',COLLAR,S.collar||'');
+  group('role',[['','Không'],...KZX.roles.map(r=>[r.id,r.name])],S.role||'');group('gender',[['','Không'],...KZX.genders.map(g=>[g.id,g.label])],S.gender||'');
+  group('persona',[['','Mặc định'],...KZX.personas.map(p=>[p.id,p.label])],S.persona||'');
+  group('size',SIZES,S.size);group('kb',KBS2,S.kb_layout);group('sound',SOUNDS,S.sound_kind);
+  for(const c of document.querySelectorAll('[data-o]'))c.checked=c.dataset.o==='auto'?auto:!!S[{full:'full_body',top:'on_top'}[c.dataset.o]||c.dataset.o];
+  $('pn').placeholder=a.name;if(document.activeElement!==$('pn'))$('pn').value=S.pets[a.id]||'';
+  preview();
+}
+const opt=(key,value)=>invoke('set_option',{key,value:String(value)});
+let pt;const saveProfile=()=>{clearTimeout(pt);pt=setTimeout(()=>invoke('save_profile',{name:S.name,call:S.call,selfcall:S.selfcall,kb:S.kb,collar:S.collar,
+  animal:S.animal,pet:S.pets[S.animal]||'',fur:S.furs[S.animal]||''}),250);};
+let rt;const saveRemind=()=>{clearTimeout(rt);rt=setTimeout(()=>invoke('save_reminders',{water:S.remind.water,stand:S.remind.stand,eyes:S.remind.eyes,custom:S.remind.custom,
+  text:S.remind.text,workEnd:S.remind.work_end,more:S.remind.more}),250);};
+/* extra self-written reminders ("+" button): a row each = how often, the text, try it, remove it */
+const every=v=>(EVERY.includes(v)?EVERY:[...EVERY,v].sort((a,b)=>a-b)).map(m=>`<option value="${m}"${m===v?' selected':''}>${m?'Mỗi '+m+' phút':'Tắt'}</option>`).join('');
+function paintMore(){$('more').innerHTML=S.remind.more.map((n,i)=>`<div class="row" style="gap:6px"><input type="text" data-nt="${i}" maxlength="60" value="${esc(n.text)}" placeholder="Lời nhắc ${i+2}: ví dụ uống thuốc" spellcheck="false" style="flex:1;min-width:0"><span class="r"><select data-ne="${i}">${every(n.every)}</select><button type="button" class="try" data-try="more:${i}">▶ Xem thử</button><button type="button" class="try" data-del="${i}" title="Xoá lời nhắc này">✕</button></span></div>`).join('');
+  $('addnote').hidden=S.remind.more.length>=8;}
+
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-a]'),g=e.target.closest('[data-g]'),t=e.target.closest('[data-try]'),del=e.target.closest('[data-del]');
+  if(del){S.remind.more.splice(+del.dataset.del,1);paintMore();saveRemind();return;}
+  if(e.target.id==='addnote'){S.remind.more.push({every:60,text:''});paintMore();$('more').querySelector('.row:last-child input').focus();saveRemind();return;}
+  if(a){S.animal=a.dataset.a;opt('animal',S.animal);$('pn').value=S.pets[S.animal]||'';paint();}
+  else if(t){saveRemind();setTimeout(()=>invoke('try_remind',{kind:t.dataset.try}),300);}
+  else if(g){const k=g.dataset.g,v=g.dataset.v;
+    if(k==='size'){S.size=v;opt('size',v);}else if(k==='kb'){S.kb_layout=v;opt('kb',v);}else if(k==='sound'){S.sound_kind=v;opt('sound',v);}
+    else if(k==='role'||k==='gender'||k==='persona'){S[k]=v;opt(k,v);}
+    else{if(k==='call'){S.call=v;$('callx').value='';}else if(k==='selfc')S.selfcall=v;else if(k==='fur')S.furs[S.animal]=v;else if(k==='kbc')S.kb=v;else S.collar=v;saveProfile();}
+    paint();}
+});
+document.addEventListener('change',e=>{
+  const o=e.target.dataset.o,r=e.target.dataset.r;
+  if(o){const on=e.target.checked;
+    if(o==='auto')auto=on;else S[{full:'full_body',top:'on_top'}[o]||o]=on;
+    opt(o,on?1:0);paint();}
+  else if(r){S.remind[r]=+e.target.value;saveRemind();}
+  else if(e.target.dataset.ne){S.remind.more[+e.target.dataset.ne].every=+e.target.value;saveRemind();}
+  else if(e.target.id==='wend'){S.remind.work_end=e.target.value;saveRemind();}
+});
+/* the colour wheel: live while dragging in the picker */
+document.addEventListener('input',e=>{const k=e.target.dataset.w;
+  if(e.target.dataset.nt){S.remind.more[+e.target.dataset.nt].text=e.target.value;saveRemind();return;}
+  if(!k)return;const v=e.target.value;
+  if(k==='fur')S.furs[S.animal]=v;else if(k==='kbc')S.kb=v;else S.collar=v;
+  const w=e.target.parentElement;w.style.setProperty('--c',v);w.classList.add('on');
+  for(const b of $(k).querySelectorAll('[data-g]'))b.setAttribute('aria-pressed','false');
+  saveProfile();preview();});
+$('nm').addEventListener('input',e=>{S.name=e.target.value.trim().slice(0,20);saveProfile();});
+$('pn').addEventListener('input',e=>{S.pets[S.animal]=e.target.value.trim().slice(0,12);saveProfile();preview();});
+$('callx').addEventListener('input',e=>{S.call=e.target.value.trim().slice(0,16)||'bạn';saveProfile();group('call',CALLS,CALLS.includes(S.call)?S.call:null,cap);});
+$('rtext').addEventListener('input',e=>{S.remind.text=e.target.value;saveRemind();});
+$('upd').addEventListener('click',()=>{invoke('check_update_now');$('upd').textContent='Đang kiểm tra… xem thú cưng trả lời';setTimeout(()=>$('upd').textContent='Kiểm tra cập nhật',5000);});
+
+(async()=>{
+  S=await invoke('get_settings');auto=await invoke('get_autostart');
+  S.pets=S.pets||{};S.furs=S.furs||{};S.remind.more=S.remind.more||[];paintMore();
+  /* animal faces for the picker, drawn once in the plain view */
+  layoutKeys('65',false);setFull(false);
+  A.forEach((a,i)=>$(i<12?'pk1':'pk2').insertAdjacentHTML('beforeend',
+    `<button type="button" data-a="${a.id}" title="${a.howLong}">${art(a,'idle').replace(/viewBox="[^"]*"/,'viewBox="22 4 256 186"')}${a.name}</button>`));
+  for(const s of document.querySelectorAll('select[data-r]')){const v=S.remind[s.dataset.r],o=EVERY.includes(v)?EVERY:[...EVERY,v].sort((a,b)=>a-b);
+    s.innerHTML=o.map(m=>`<option value="${m}"${m===v?' selected':''}>${m?'Mỗi '+m+' phút':'Tắt'}</option>`).join('');}
+  $('nm').value=S.name||'';$('callx').value=CALLS.includes(S.call)?'':S.call;$('rtext').value=S.remind.text||'';$('wend').value=S.remind.work_end||'';
+  $('ver').textContent='Phiên bản '+(await window.__TAURI__.app.getVersion().catch(()=>''));
+  paint();
+})();
+})();
+</script>
+</body></html>
