@@ -117,35 +117,6 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
 </head>
 <body>
 <div id="bubble"></div>
-<form id="setup" class="card" hidden autocomplete="off">
-  <b class="t">Làm quen nha! 🐾</b>
-  <!-- live preview of the pet with what is being chosen; stays in view while the options scroll -->
-  <div class="pvrow"><div id="pv"></div><div class="stack"><label>Tên của bạn<input id="nm" maxlength="20" placeholder="VD: Lan" spellcheck="false"></label>
-    <label>Tên thú cưng<input id="pn" maxlength="12" spellcheck="false"></label></div></div>
-  <div class="lb">Gọi bạn là</div><div class="chips" id="call"></div>
-  <input id="callx" maxlength="16" placeholder="Hoặc tự ghi: ox húi, bx hơm…" spellcheck="false">
-  <div class="lb">Thú cưng xưng là</div><div class="chips" id="selfc"></div>
-  <div class="lb">Màu lông con này</div><div class="sw" id="fur"></div>
-  <div class="lb">Màu bàn phím</div><div class="sw" id="kb"></div>
-  <div class="lb">Màu vòng cổ</div><div class="sw" id="collar"></div>
-  <div class="act"><button type="button" id="skip">Để sau</button><button type="submit" class="ok">Lưu</button></div>
-</form>
-<form id="remind" class="card" hidden autocomplete="off">
-  <b class="t">Nhắc nhở ⏰</b>
-  <div class="rrow"><span>💧 Uống nước</span><span class="rr"><select data-r="water"></select><button type="button" class="try" data-try="water" title="Xem thử">▶</button></span></div>
-  <div class="rrow"><span>🧘 Vận động</span><span class="rr"><select data-r="stand"></select><button type="button" class="try" data-try="stand" title="Xem thử">▶</button></span></div>
-  <div class="rrow"><span>👀 Nghỉ mắt</span><span class="rr"><select data-r="eyes"></select><button type="button" class="try" data-try="eyes" title="Xem thử">▶</button></span></div>
-  <div class="rrow"><span>📝 Nhắc riêng</span><span class="rr"><select data-r="custom"></select><button type="button" class="try" data-try="custom" title="Xem thử">▶</button></span></div>
-  <input id="rtext" maxlength="60" placeholder="Nhắc gì? VD: gọi khách, uống thuốc…" spellcheck="false">
-  <div class="rrow"><span>🏃 Tan làm <small>(báo trước 5')</small></span><span class="rr"><input id="wend" type="time"><button type="button" class="try" data-try="off" title="Xem thử">▶</button></span></div>
-  <div class="act"><button type="button" id="rskip">Để sau</button><button type="submit" class="ok">Lưu</button></div>
-</form>
-<div id="picker" class="card" hidden role="dialog" aria-labelledby="pktitle">
-  <b class="t" id="pktitle">Chọn con vật 🐾</b>
-  <div class="lb">12 con giáp</div><div class="pk" id="pk1"></div>
-  <div class="lb">Bạn mới</div><div class="pk" id="pk2"></div>
-  <div class="act"><button type="button" id="pkclose">Đóng</button></div>
-</div>
 <div id="alert" class="card" hidden role="alertdialog" aria-labelledby="atitle">
   <div class="ai" id="aicon"></div><b class="at" id="atitle"></b><div class="am" id="amsg"></div><div class="ah" id="ahint"></div>
   <div class="act"><button type="button" id="asnooze"></button><button type="button" class="ok" id="adone"></button></div>

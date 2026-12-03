@@ -39,7 +39,7 @@ Vào mục [**Releases**](../../releases/latest):
   - Hội đang hot: **Rái cá** ôm hòn đá, **Hà mã lùn** cáu là dậm, **Gấu trúc đỏ** đuôi khoang, **Con lười** gõ chậm nhất công ty, **Voi con** tròn ủm, vòi phun nước, **Tuần lộc** mũi đỏ gạc chia nhánh, **Gián** đầu to gõ nhanh như chạy trốn, **Thằn lằn** tay có giác bám, và **Vịt vàng** cài mầm cây trên đầu.
 - **Của riêng từng người** (chuột phải → *Cài đặt…*, lần đầu mở app sẽ tự mở):
   - **Tên của bạn** và **cách gọi**: anh / chị / em / bạn / sếp / 3by / ox / bx, hoặc tự ghi kiểu gì cũng được ("ox húi", "bx hơm"…). Đặt tên "Lan", chọn "Chị" thì thú cưng xưng "em" và gọi "chị Lan": *"Tay chị Lan gắn động cơ hả?"*, *"Ai làm chị Lan buồn là em cắn đó!"*.
-  - **Thú cưng xưng là**: tự động, em, tui, tớ, bé.
+  - **Thú cưng xưng là**: tự động, em, tui, tớ, bé, hoặc tự ghi ("trẫm", "tại hạ"…).
   - **Tên thú cưng**, đeo trên thẻ vàng ở vòng cổ. Mỗi con một tên. Chữ tự co cho vừa thẻ.
   - **Màu lông** của từng con, **màu bàn phím** và **màu vòng cổ**: có sẵn bảng màu, hoặc bấm vòng màu để chọn màu bất kỳ. Xem trước ngay khi bấm.
 - **Vai diễn (mới ở v2.0.0)**, ba mục chọn riêng, ghép kiểu nào cũng được:
@@ -48,7 +48,9 @@ Vào mục [**Releases**](../../releases/latest):
   - **Tính cách**: Ngầu, Điệu, Thần thái. Chỉ đổi câu thoại.
 
   ![Vai diễn](docs/vai-dien.png)
-- **Hiện cả thân**: thấy trọn con vật ngồi trên bàn phím, có cả chân (*Cài đặt…* → Hiển thị).
+- **Giọng của thú cưng (mới ở v2.0.2)**: mỗi con có tiếng kêu riêng và một câu đanh đá riêng, thu ba giọng (nam, nữ, LGBT) theo mục Giới tính. Phát khi thú cưng chào và khi bạn bấm vào nó. Chọn *Tắt / Tiếng kêu / Câu đanh đá* trong *Cài đặt…* → Tiếng gõ phím.
+- **AQ, tác giả (mới ở v2.0.2)**: không phải thú cưng. Người que mặt nhếch mép, tóc vuốt lệch, có sẹo trên trán, nói câu nào móc họng câu đó, có bộ câu thoại riêng.
+- **Bảy màu**: mục Màu sắc có thêm ô cầu vồng cho lông, bàn phím và vòng cổ; lông thành bảy sọc.
 - **Hai kiểu bàn phím** như KuroCat: **65%** gọn hoặc **108 phím** đầy đủ có cụm số. Mỗi kiểu đều **xoay ngược được** cho bàn phím quay về phía thú cưng (chuột phải → *Cài đặt…* → Hiển thị).
 - **Nhắc nhở có diễn xuất** (chuột phải → *Cài đặt…* → Nhắc nhở): uống nước (mặc định mỗi 60 phút), cho mắt nghỉ (30 phút), đứng dậy vận động (120 phút), **lời nhắc tự ghi** (bấm **＋** để thêm, tối đa 9 lời nhắc, mỗi cái một chu kỳ riêng), và **giờ tan làm** (mặc định 18:00).
   - Đến giờ, một ô thông báo to có chuông hiện lên và **con vật diễn luôn lời nhắc**: khát nước thì teo tóp, bạc màu, thè lưỡi; mỏi mắt thì mắt đỏ gân, xoáy vòng, sao bay quanh đầu; mỏi lưng thì còng lưng nghiến răng; sắp tan làm thì nhảy tưng tưng.
@@ -61,7 +63,7 @@ Vào mục [**Releases**](../../releases/latest):
   - Gà mổ bằng mỏ, Rắn chọt bằng đuôi thon nhọn, Khỉ quơ đuôi bấm phím xa.
   - Trâu dậm móng chậm mà chắc, Ngựa nhấc móng phi nước đại.
   - Hổ vồ cả hai chân khi bấm Space, Rồng phun lửa khi bấm Enter, Chó càng gõ đuôi càng vẫy.
-- **Có cả con chuột máy tính**: bạn rê chuột thì con chuột trên bàn chạy theo và thú cưng đặt tay lên nó; bạn bấm chuột, thú cưng cũng bấm theo, có tiếng click và chữ bay lên.
+- **Có cả con chuột máy tính**: bạn rê chuột thì con chuột trên bàn tự chạy theo; bạn bấm chuột thì nó lún xuống, có tiếng click và chữ bay lên.
 - **Phím nảy, chữ bay lên** mỗi lần gõ, kèm **tiếng gõ phím tự chọn** (chuột phải → *Cài đặt…* → Tiếng gõ phím): bàn phím cơ "cóc cóc", "ớ ớ", quất roi "chát!", boing, bong bóng "póc", meo meo, hoặc tắt.
 - **Quất roi**: bấm đúp vào thú cưng, hai vệt roi quất xuống "**chát! chát!**", thú cưng giật mình mếu máo và than *"Bạo lực công sở! Tui dỗi rồi đó!"* (ý tưởng từ OpenWhip).
 - **Mắt nhìn theo chuột**, đầu nghiêng theo.
@@ -83,7 +85,7 @@ Vào mục [**Releases**](../../releases/latest):
   - tên bạn, cách gọi, tên thú cưng
   - vai diễn: vị trí trong công ty, giới tính, tính cách
   - màu lông, màu bàn phím, màu vòng cổ
-  - kích thước (Nhỏ / Vừa / Lớn), bàn phím 65% / 108 phím, **hiện cả thân**, quay bàn phím về phía thú cưng, hiện chữ khi gõ, luôn nằm trên cùng
+  - kích thước (Nhỏ / Vừa / Lớn), bàn phím 65% / 108 phím, quay bàn phím về phía thú cưng, hiện chữ khi gõ, luôn nằm trên cùng
   - tiếng gõ phím
   - nhắc nhở (có nút xem thử)
   - mở cùng máy tính
@@ -125,7 +127,7 @@ File ra ở `app/src-tauri/target/release/` (bản chạy liền `keyzoo.exe`) v
 
 ## Cảm ơn
 
-Lấy cảm hứng từ [KuroCat](https://github.com/qianyiai/KuroCat) (MIT). Tiếng gõ phím, tiếng click chuột và tiếng rừ rừ lấy từ KuroCat, giấy phép kèm trong [`app/ui/sounds/LICENSE-KuroCat.txt`](app/ui/sounds/LICENSE-KuroCat.txt). Tiếng roi: "Whip Crack" của SciFiSounds trên freesound.org (CC0). Toàn bộ hình con vật, cách gõ và câu thoại là của dự án này.
+Lấy cảm hứng từ [KuroCat](https://github.com/qianyiai/KuroCat) (MIT). Tiếng gõ phím, tiếng click chuột và tiếng rừ rừ lấy từ KuroCat, giấy phép kèm trong [`app/ui/sounds/LICENSE-KuroCat.txt`](app/ui/sounds/LICENSE-KuroCat.txt). Tiếng roi: "Whip Crack" của SciFiSounds trên freesound.org (CC0). Giọng của thú cưng tạo bằng [ElevenLabs](https://elevenlabs.io) (các file trong `app/ui/sounds/voice`). Toàn bộ hình con vật, cách gõ và câu thoại là của dự án này.
 
 ## Giấy phép
 

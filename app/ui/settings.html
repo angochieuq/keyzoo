@@ -68,7 +68,8 @@ input:focus,select:focus{border-color:#f2a356}
     <div class="note">💡 Không gõ được chữ có dấu ở đây? Gõ ở chỗ khác (Zalo, Notepad…) rồi <b>dán vào</b> bằng Ctrl+V.</div>
     <div class="lb">Gọi bạn là</div><div class="chips" id="call"></div>
     <input type="text" id="callx" maxlength="16" placeholder="Hoặc tự ghi: ox húi, bx hơm…" spellcheck="false" style="margin-top:7px;width:100%">
-    <div class="lb">Thú cưng xưng là</div><div class="chips" id="selfc"></div></section>
+    <div class="lb">Thú cưng xưng là</div><div class="chips" id="selfc"></div>
+    <input type="text" id="selfx" maxlength="8" placeholder="Hoặc tự ghi: tại hạ, trẫm, bổn cung…" spellcheck="false" style="margin-top:7px;width:100%"></section>
   <section><h2>Vai diễn</h2>
     <div class="note">Ba mục này chọn riêng, ghép kiểu nào cũng được. Con vật nào cũng nhận được mọi vị trí.</div>
     <div class="lb">Vị trí trong công ty <small id="roleq" style="color:#6b6070"></small></div><div class="chips" id="role"></div>
@@ -82,11 +83,11 @@ input:focus,select:focus{border-color:#f2a356}
     <div class="lb">Kích thước</div><div class="chips" id="size"></div>
     <div class="lb">Bàn phím</div><div class="chips" id="kb"></div>
     <div style="margin-top:8px">
-    <label class="tog"><input type="checkbox" data-o="full"><span>Hiện cả thân<small>Thấy trọn con vật ngồi trên bàn phím, có cả chân</small></span></label>
     <label class="tog"><input type="checkbox" data-o="flip"><span>Bàn phím quay về phía thú cưng</span></label>
     <label class="tog"><input type="checkbox" data-o="popups"><span>Hiện chữ khi gõ và khi bấm chuột</span></label>
     <label class="tog"><input type="checkbox" data-o="top"><span>Luôn nằm trên cùng</span></label></div></section>
-  <section><h2>Tiếng gõ phím</h2><div class="chips" id="sound"></div></section>
+  <section><h2>Tiếng gõ phím</h2><div class="chips" id="sound"></div>
+    <div class="lb">Giọng của thú cưng <small style="color:#6b6070">(khi chào và khi được bấm vào; giọng theo mục Giới tính)</small></div><div class="chips" id="voice"></div></section>
   <section><h2>Nhắc nhở</h2>
     <div class="row"><span>💧 Uống nước</span><span class="r"><select data-r="water"></select><button type="button" class="try" data-try="water">▶ Xem thử</button></span></div>
     <div class="row"><span>👀 Cho mắt nghỉ</span><span class="r"><select data-r="eyes"></select><button type="button" class="try" data-try="eyes">▶ Xem thử</button></span></div>
@@ -105,9 +106,10 @@ input:focus,select:focus{border-color:#f2a356}
 (()=>{ // own scope: zodiac.js already owns short global names (S, A, …)
 const {invoke}=window.__TAURI__.core,$=id=>document.getElementById(id);
 const CALLS=['anh','chị','em','bạn','sếp','3by','ox','bx'],SELF=['','em','tui','tớ','bé'];
-const KBC=['','#f2a356','#e8463a','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#5e5868'];
-const FUR=['','#f6f2ef','#cbc5d8','#f3a550','#c58b5b','#f8bfcc','#c9b8f5','#9fd0f5','#9fe0b4','#f6dc6a'];
-const COLLAR=['','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#3a3550','#ffffff'];
+const KBC=['','#f2a356','#e8463a','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#5e5868','rainbow'];
+const FUR=['','#f6f2ef','#cbc5d8','#f3a550','#c58b5b','#f8bfcc','#c9b8f5','#9fd0f5','#9fe0b4','#f6dc6a','rainbow'];
+const COLLAR=['','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#3a3550','#ffffff','rainbow'];
+const SEVEN='linear-gradient(135deg,#e8463a,#f2903a,#f2c94e,#5cc45a,#4aa3e8,#4a5fd0,#9a5fd6)';
 const SIZES=[['s','Nhỏ'],['m','Vừa'],['l','Lớn']],KBS2=[['65','65% (gọn)'],['108','108 phím (đầy đủ)']];
 const SOUNDS=[['kb','Bàn phím cơ (cóc cóc)'],['oo','Ớ ớ'],['whip','Quất roi (chát!)'],['boing','Boing boing'],['pop','Bong bóng (póc)'],['meo','Meo meo'],['off','Tắt tiếng']];
 const EVERY=[0,20,30,45,60,90,120];
@@ -119,25 +121,26 @@ const pet=()=>A.find(a=>a.id===S.animal)||A[3];
 function group(id,list,value,label){
   $(id).innerHTML=list.map(o=>{const [v,t]=Array.isArray(o)?o:[o,label?label(o):null];
     return t!=null?`<button type="button" data-g="${id}" data-v="${esc(v)}" aria-pressed="${v===value}">${esc(t)}</button>`
-      :`<button type="button" data-g="${id}" data-v="${v}" aria-pressed="${v===value}" class="${v?'':'auto'}" style="--c:${v||'#fff'}" title="${v?'':'Màu gốc'}">${v?'':'↺'}</button>`;}).join('')+
-    (label||Array.isArray(list[0])?'':`<label class="wheel${value&&!list.includes(value)?' on':''}" style="--c:${value||'#fff'}" title="Chọn màu bất kỳ"><i></i><input type="color" data-w="${id}" value="${value||'#f2a356'}"></label>`);
+      :`<button type="button" data-g="${id}" data-v="${v}" aria-pressed="${v===value}" class="${v?'':'auto'}" style="--c:${v==='rainbow'?SEVEN:v||'#fff'}" title="${v==='rainbow'?'Bảy màu':v?'':'Màu gốc'}">${v?'':'↺'}</button>`;}).join('')+
+    (label||Array.isArray(list[0])?'':`<label class="wheel${value&&!list.includes(value)?' on':''}" style="--c:${value||'#fff'}" title="Chọn màu bất kỳ"><i></i><input type="color" data-w="${id}" value="${/^#[0-9a-f]{6}$/i.test(value)?value:'#f2a356'}"></label>`);
 }
 function preview(){
-  layoutKeys(S.kb_layout,S.flip);setFull(S.full_body);
+  layoutKeys(S.kb_layout,S.flip);
   const a=pet(),tag=S.pets[a.id],fur=S.furs[a.id];
-  $('pv').innerHTML=art({...a,...(fur&&{fur}),...(S.kb&&{accent:S.kb}),...(S.collar?{collar:S.collar}:KZX.gender(S.gender)&&{collar:KZX.gender(S.gender).collar}),...(tag&&{tag})},S.role?'idle':'happy');
-  const sv=$('pv').querySelector('svg');KZX.dress(sv,a,S);const rf=KZX.roleFace(a,S.role);if(rf)sv.querySelector('.face').innerHTML=rf;fitTags($('pv'));
+  const f7=fur==='rainbow',k7=S.kb==='rainbow';
+  $('pv').innerHTML=art({...a,...(fur&&!f7&&{fur}),...(S.kb&&!k7&&{accent:S.kb}),...(S.collar?{collar:S.collar}:KZX.gender(S.gender)&&{collar:KZX.gender(S.gender).collar}),...(tag&&{tag})},S.role?'idle':'happy');
+  const sv=$('pv').querySelector('svg');KZX.dress(sv,a,S);KZX.rainbow(sv,{fur:f7,furColor:a.fur,fur2:a.fur2,top:a.head[0]-a.head[2],kb:k7,accent:a.accent});const rf=KZX.roleFace(a,S.role);if(rf)sv.querySelector('.face').innerHTML=rf;fitTags($('pv'));
   $('roleq').textContent=S.role&&KZX.role(S.role)?'“'+KZX.role(S.role).quote+'”':'';
   $('pvname').textContent=tag||a.name;$('pvhow').textContent=a.howLong;
 }
 function paint(){
   const a=pet();
   for(const b of document.querySelectorAll('.pk [data-a]'))b.setAttribute('aria-pressed',b.dataset.a===S.animal);
-  group('call',CALLS,CALLS.includes(S.call)?S.call:null,cap);group('selfc',SELF,S.selfcall||'',v=>v?cap(v):'Tự động');
+  group('call',CALLS,CALLS.includes(S.call)?S.call:null,cap);group('selfc',SELF,SELF.includes(S.selfcall||'')?S.selfcall||'':null,v=>v?cap(v):'Tự động');
   group('fur',FUR,S.furs[a.id]||'');group('kbc',KBC,S.kb||'');group('collar',COLLAR,S.collar||'');
   group('role',[['','Không'],...KZX.roles.map(r=>[r.id,r.name])],S.role||'');group('gender',[['','Không'],...KZX.genders.map(g=>[g.id,g.label])],S.gender||'');
   group('persona',[['','Mặc định'],...KZX.personas.map(p=>[p.id,p.label])],S.persona||'');
-  group('size',SIZES,S.size);group('kb',KBS2,S.kb_layout);group('sound',SOUNDS,S.sound_kind);
+  group('voice',[['off','Tắt'],['call','Tiếng kêu'],['sass','Câu đanh đá']],S.voice||'call');group('size',SIZES,S.size);group('kb',KBS2,S.kb_layout);group('sound',SOUNDS,S.sound_kind);
   for(const c of document.querySelectorAll('[data-o]'))c.checked=c.dataset.o==='auto'?auto:!!S[{full:'full_body',top:'on_top'}[c.dataset.o]||c.dataset.o];
   $('pn').placeholder=a.name;if(document.activeElement!==$('pn'))$('pn').value=S.pets[a.id]||'';
   preview();
@@ -160,8 +163,8 @@ document.addEventListener('click',e=>{
   else if(t){saveRemind();setTimeout(()=>invoke('try_remind',{kind:t.dataset.try}),300);}
   else if(g){const k=g.dataset.g,v=g.dataset.v;
     if(k==='size'){S.size=v;opt('size',v);}else if(k==='kb'){S.kb_layout=v;opt('kb',v);}else if(k==='sound'){S.sound_kind=v;opt('sound',v);}
-    else if(k==='role'||k==='gender'||k==='persona'){S[k]=v;opt(k,v);}
-    else{if(k==='call'){S.call=v;$('callx').value='';}else if(k==='selfc')S.selfcall=v;else if(k==='fur')S.furs[S.animal]=v;else if(k==='kbc')S.kb=v;else S.collar=v;saveProfile();}
+    else if(k==='role'||k==='gender'||k==='persona'||k==='voice'){S[k]=v;opt(k,v);}
+    else{if(k==='call'){S.call=v;$('callx').value='';}else if(k==='selfc'){S.selfcall=v;$('selfx').value='';}else if(k==='fur')S.furs[S.animal]=v;else if(k==='kbc')S.kb=v;else S.collar=v;saveProfile();}
     paint();}
 });
 document.addEventListener('change',e=>{
@@ -184,6 +187,7 @@ document.addEventListener('input',e=>{const k=e.target.dataset.w;
 $('nm').addEventListener('input',e=>{S.name=e.target.value.trim().slice(0,20);saveProfile();});
 $('pn').addEventListener('input',e=>{S.pets[S.animal]=e.target.value.trim().slice(0,12);saveProfile();preview();});
 $('callx').addEventListener('input',e=>{S.call=e.target.value.trim().slice(0,16)||'bạn';saveProfile();group('call',CALLS,CALLS.includes(S.call)?S.call:null,cap);});
+$('selfx').addEventListener('input',e=>{S.selfcall=e.target.value.trim().slice(0,8);saveProfile();group('selfc',SELF,SELF.includes(S.selfcall)?S.selfcall:null,v=>v?cap(v):'Tự động');});
 $('rtext').addEventListener('input',e=>{S.remind.text=e.target.value;saveRemind();});
 $('upd').addEventListener('click',()=>{invoke('check_update_now');$('upd').textContent='Đang kiểm tra… xem thú cưng trả lời';setTimeout(()=>$('upd').textContent='Kiểm tra cập nhật',5000);});
 
@@ -196,7 +200,7 @@ $('upd').addEventListener('click',()=>{invoke('check_update_now');$('upd').textC
     `<button type="button" data-a="${a.id}" title="${a.howLong}">${art(a,'idle').replace(/viewBox="[^"]*"/,'viewBox="22 4 256 186"')}${a.name}</button>`));
   for(const s of document.querySelectorAll('select[data-r]')){const v=S.remind[s.dataset.r],o=EVERY.includes(v)?EVERY:[...EVERY,v].sort((a,b)=>a-b);
     s.innerHTML=o.map(m=>`<option value="${m}"${m===v?' selected':''}>${m?'Mỗi '+m+' phút':'Tắt'}</option>`).join('');}
-  $('nm').value=S.name||'';$('callx').value=CALLS.includes(S.call)?'':S.call;$('rtext').value=S.remind.text||'';$('wend').value=S.remind.work_end||'';
+  $('nm').value=S.name||'';$('callx').value=CALLS.includes(S.call)?'':S.call;$('selfx').value=SELF.includes(S.selfcall||'')?'':S.selfcall;$('rtext').value=S.remind.text||'';$('wend').value=S.remind.work_end||'';
   $('ver').textContent='Phiên bản '+(await window.__TAURI__.app.getVersion().catch(()=>''));
   paint();
 })();

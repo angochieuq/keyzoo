@@ -435,6 +435,27 @@ const A=[
   ears:(a,d)=>S('M120 60 L120 40','#4e8a30',3.4)+d.P('M120 42 C112 28 96 28 92 34 C98 44 112 46 120 42Z','#7cc86a')+d.P('M120 42 C128 26 146 24 150 32 C144 42 128 46 120 42Z','#7cc86a'),
   detail:(a,d)=>both(`<g class="wing">${d.P('M70 166 C46 172 38 200 52 214 C62 210 74 196 80 178Z',shade(a.fur,-.06))}${S('M52 198 Q60 196 66 188 M56 208 Q64 204 70 196',shade(a.fur,-.3),2)}</g>`),
   front:()=>''},
+ /* AQ: a hand-drawn doodle man (own drawing in the stick-figure comic style): white round head, heavy lids, a long flat
+    mouth. One arm types, the other stays up with one finger raised. */
+ {id:'aq',chi:'Tác giả',name:'AQ',fur:'#ffffff',fur2:'#ffffff',line:'#111111',accent:'#5e87a0',armW:[11,10],flat:true,lidEyes:true,lineMouth:true,iris:'#111111',head:[92,56,60],
+  eyeY:88,eyeDX:26,mouthY:124,blush:[108,40],fist:true,noCollar:true,
+  speed:.5,
+  how:'Tác giả. Không phải thú cưng',howLong:'AQ là tác giả của KeyZoo: đẹp trai, cá tính, bất cần, nói câu nào móc họng câu đó. Hai tay gõ phím, mặt lúc nào cũng nhếch mép.',
+  fx:k=>k.code==='Enter'?['shake']:[],
+  note:'Người que vẽ tay kiểu truyện tranh chế: đầu tròn trắng viền đen dày, mí mắt sụp, miệng ngang dài, một đường má. Tay trái giơ lên với một ngón tay.',
+  /* the raised arm: a white tube with a fist and one finger up (drawn outline first, fill on top, so it reads as one arm) */
+  /* a lean body: square shoulders, narrow waist */
+  tail:()=>'',
+  body:(a,d)=>`<path d="M102 140 Q80 146 73 168 Q88 188 94 258 L146 258 Q152 188 167 168 Q160 146 138 140Z" fill="${a.fur}" stroke="${a.line}" stroke-width="5" stroke-linejoin="round"/>`,
+  /* hair behind the head: the lock that stands up, and the top of the hair */
+  ears:(a,d)=>`<path d="M74 62 Q72 28 120 24 Q166 26 170 64 Q150 34 120 36 Q92 36 74 62Z" fill="#17141a" stroke="#17141a" stroke-width="4" stroke-linejoin="round"/>`+
+    `<path d="M124 30 Q116 4 136 -2 Q130 10 138 18 Q142 6 152 6 Q144 18 148 32Z" fill="#17141a" stroke="#17141a" stroke-width="3" stroke-linejoin="round"/>`,
+  /* on the head: the fringe swept to one side, the scar with its stitch marks, stubble on the lip and chin */
+  pattern:(a,d)=>`<path d="M58 78 Q62 30 120 26 Q176 28 184 82 Q172 56 146 50 Q116 44 92 54 Q72 62 58 78Z" fill="#17141a"/>`+
+    S('M96 58 Q101 66 98 76','#d9566a',2.8)+S('M93 62 l7 -2 M95 69 l7 -1','#d9566a',1.8)+
+    [[104,134],[112,137],[120,138],[128,137],[136,134],[108,142],[116,145],[124,145],[132,142],[120,150],[112,150],[128,150],[106,116],[134,114]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.2" fill="#4a4550" opacity=".75"/>`).join(''),
+  /* eyebrows: one flat and low, the other cocked */
+  front:(a,d)=>S('M78 70 L104 72',a.line,5.5)+S('M132 70 Q146 58 160 66',a.line,5.5)}
 ];
 
 /* ---- extra detail for every animal: ears2 = inside the ears, more = on the face (under the eyes/mouth),
@@ -494,6 +515,7 @@ function rig(a){
 const pickOf=a=>a.pick||(k=>[[side(k),0]]);
 
 function pawShape(a){
+  if(a.fist) return `<ellipse rx="12" ry="10" fill="${a.fur}" stroke="${a.line}" stroke-width="4"/>`+S('M-6 -3 q6 -5 12 0',a.line,2); // doodle fist (AQ)
   /* insect foot: a little two-pronged hook */
   if(a.stick) return S('M0 -2 L0 5 M0 5 L-5 9 M0 5 L5 9',a.line,5)+S('M0 -2 L0 5 M0 5 L-5 9 M0 5 L5 9',a.limb||a.fur,2.2);
   if(a.wings) return `<ellipse rx="15" ry="9.5" fill="${a.fur}" stroke="${a.line}" stroke-width="3"/>`+S('M-9 -2 L-4 6 M-2 -4 L3 6 M5 -3 L9 4',shade(a.fur,-.3),1.8);
@@ -530,6 +552,10 @@ function eye(x,y,ex,a){
     `<ellipse cx="${x}" cy="${y}" rx="10.5" ry="12.5" fill="url(#${gid})" stroke="${EYE}" stroke-width="2.2"/>`+
     `<ellipse cx="${x}" cy="${y+.5}" rx="6" ry="8.4" fill="#0e0e10"/>`+
     `<circle cx="${x-3.6}" cy="${y-4.2}" r="3.1" fill="#fff"/><circle cx="${x+3.2}" cy="${y+4}" r="1.6" fill="#fff" opacity=".85"/>`;
+  /* heavy-lidded doodle eyes (AQ): a white ball, a dot looking at you, a thick flat lid across the top */
+  if(a.lidEyes&&!['blink','happy','sleepy','love'].includes(ex))return `<circle cx="${x}" cy="${y+3}" r="13" fill="#fff" stroke="${EYE}" stroke-width="3"/><circle cx="${x+(ex==='surprised'?0:5)}" cy="${y+6}" r="${ex==='surprised'?2.4:3.8}" fill="${EYE}"/>`+
+    (ex==='surprised'?'':`<rect x="${x-15}" y="${y-13}" width="30" height="${ex==='grumpy'?15:11}" fill="${a.fur}"/><path d="M${x-15} ${y-1+(ex==='grumpy'?4:0)} L${x+15} ${y-3+(ex==='grumpy'?4:0)}" ${s(5)}/>`)+
+    (ex==='cry'?`<path d="M${x} ${y+16} Q${x-3} ${y+28} ${x+1} ${y+40}" ${st('#7cc6ff',5)} opacity=".85"/>`:'');
   /* calm, half-closed eyes (capybara) for the resting and typing faces */
   if(a.calmEyes&&(ex==='idle'||ex==='focus'))return `<path d="M${x-6} ${y} L${x+6} ${y}" ${s(3.8)}/>`; // calm: eyes are two flat dashes
   /* plain black eye with one highlight (penguin) */
@@ -559,6 +585,8 @@ function eye(x,y,ex,a){
 }
 function mouth(a,ex,d){
   const x=120,y=a.mouthY||130,l=a.line;
+  /* AQ: one long flat line and a cheek fold; it only opens for the big feelings */
+  if(a.lineMouth&&!['happy','surprised','cry','love'].includes(ex))return S(`M${x-24} ${y+2} Q${x} ${y+7} ${x+24} ${y-5}`,l,3.6)+S(`M${x+24} ${y-11} q5 6 1 12`,l,2.6);   // one corner pulled up
   /* duck: wide flat bill */
   if(a.beak==='bill'){
     const open=['happy','surprised','cry','love'].includes(ex);

@@ -216,11 +216,33 @@ const PERSONA={
 function dress(svg,a,o={}){
   svg.querySelectorAll('.kzx').forEach(e=>e.remove());
   const role=MEME[o.role],G=GENDER[o.gender];
-  let head='',body='';
-  if(role){head+=(role[4].head||[]).map(k=>X[k](a)).join('');body+=(role[4].body||[]).map(k=>X[k](a)).join('');}
+  /* every accessory has a slot and keeps clear of the animal: the corner ones are placed (and shrunk if they must be)
+     from the measured size of THIS animal's head, ears and horns included; the lower ones stand beside the body */
+  const SLOT={tl:'notes chart mail balloon heart calendar gantt bug truck slide',tr:'bulb clock anger q zzz sweat',
+    bl:'cup calc folder brief clip bag palette bell pillow trophy ceo finger stapler camera book piggy chess tablet',
+    br:'receipt scroll hourglass wrench loupe box torch stamp plant stopwatch gift keys mic like phone mega'};
+  const slotOf=k=>Object.keys(SLOT).find(s=>SLOT[s].split(' ').includes(k))||'';
+  let head='';const loose=[];
+  if(role)for(const k of [...(role[4].head||[]),...(role[4].body||[])]){const sl=slotOf(k);
+    if(sl)loose.push([sl,X[k](a)]);else if((role[4].head||[]).includes(k))head+=X[k](a);else loose.push(['',X[k](a)]);}
   if(G)head+=G.head(a);
   if(head)svg.querySelector('.face').insertAdjacentHTML('afterend',`<g class="kzx">${head}</g>`);
-  if(body)svg.querySelector('.fx').insertAdjacentHTML('beforebegin',`<g class="kzx" transform="translate(10 0)">${body}</g>`);
+  const fx=svg.querySelector('.fx'),hg=svg.querySelector('.headG');
+  let hb=null;try{hb=hg&&hg.getBBox();}catch(e){}
+  for(const [sl,html] of loose){
+    fx.insertAdjacentHTML('beforebegin',`<g class="kzx" transform="translate(10 0)">${html}</g>`);
+    const g=fx.previousElementSibling;let b=null;try{b=g.getBBox();}catch(e){}
+    if(!sl||!b||!b.width||!hb||!hb.width)continue;                       // not measurable (page not laid out): keep the drawn place
+    const fit=(room,x,y,right)=>{const k=Math.min(1,Math.max(.5,room/b.width)),tx=right?x-(b.x+b.width)*k:x-b.x*k;
+      g.setAttribute('transform',`translate(${tx.toFixed(1)} ${(y-b.y*k).toFixed(1)}) scale(${k.toFixed(3)})`);};
+    /* beside the head when there is room; a wide head (big ears) leaves none, then the corner above the ears is used */
+    const above=right=>{const k=Math.min(1,Math.max(.5,(hb.y-5)/b.height));
+      g.setAttribute('transform',`translate(${(right?296-(b.x+b.width)*k:4-b.x*k).toFixed(1)} ${(Math.max(2,hb.y-3-b.height*k)-b.y*k).toFixed(1)}) scale(${k.toFixed(3)})`);};
+    if(sl==='tl'){if(hb.x-4>=b.width*.7)fit(hb.x-4,hb.x-3,Math.max(3,hb.y+4),true);else above(false);}
+    else if(sl==='tr'){if(296-(hb.x+hb.width)-3>=b.width*.7)fit(296-(hb.x+hb.width)-3,hb.x+hb.width+3,Math.max(3,hb.y+4),false);else above(true);}
+    else if(sl==='bl')fit(48,50,b.y,true);                                 // beside the body, clear of the left arm
+    else fit(66,228,b.y,false);                                            // right of the body and the tail root
+  }
   if(G)svg.querySelector('.fx').insertAdjacentHTML('beforebegin',`<g class="kzx" transform="translate(-124 2) scale(1.45)">${G.body(a)}</g>`);
   /* rainbow collar: the band was drawn with the placeholder colour "rainbow" */
   const band=[...svg.querySelectorAll('path')].find(p=>p.getAttribute('stroke')==='rainbow');
@@ -237,9 +259,35 @@ function roleFace(a,id,anim){
   const old=kids.slice(1).filter(e=>!e.classList.contains('eyes')&&!e.classList.contains('blinkEyes'));
   return blush+(keep?old.map(e=>e.outerHTML).join(''):'')+`<g class="roleFace">${role[3](a)}</g>`;
 }
+/* the seven-colour option of the colour pickers ("rainbow"): coat, keyboard keys or both; the collar is handled in dress().
+   svg = a pet drawn by art() with its normal colours; accent = the key colour it was drawn with */
+const SEVEN=['#e8463a','#f2903a','#f2c94e','#5cc45a','#4aa3e8','#4a5fd0','#9a5fd6'];
+function rainbow(svg,o={}){
+  svg.querySelectorAll('.kz7').forEach(e=>e.remove());
+  if(o.fur&&o.furColor){
+    /* the coat itself becomes seven clean stripes: every shape painted with the coat colour (head, body, arms, ears, tail)
+       is repainted with one striped paint that runs from the top of the head to the bottom of the body */
+    const id='r7'+(++seq),vb=svg.viewBox.baseVal,fur=o.furColor.toLowerCase(),fur2=(o.fur2||'').toLowerCase(),top=o.top||20,bot=vb.height-34;
+    /* lighter and darker shades of the coat (a snake's coils, a shaded ear) count as coat too: same hue, not the dark outline */
+    const hsl=c=>{const m=/^#([0-9a-f]{6})$/.exec(c);if(!m)return null;const [r,g,b]=[0,2,4].map(i=>parseInt(m[1].substr(i,2),16)/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;
+      if(!d)return [0,0,l];const h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return [h*60,d/(1-Math.abs(2*l-1)),l];};
+    const F=hsl(fur),kin=v=>{const c=hsl(v);if(!F||!c||F[1]<.2||c[1]<.2||c[2]<.28||c[2]>.92)return false;const dh=Math.abs(c[0]-F[0]);return Math.min(dh,360-dh)<14;};
+    svg.querySelector('defs').insertAdjacentHTML('beforeend',`<linearGradient id="${id}" class="kz7" gradientUnits="userSpaceOnUse" x1="0" y1="${top}" x2="0" y2="${bot}">${SEVEN.map((c,i)=>`<stop offset="${(i/7).toFixed(4)}" stop-color="${c}"/><stop offset="${((i+1)/7).toFixed(4)}" stop-color="${c}"/>`).join('')}</linearGradient>`);
+    for(const el of svg.querySelectorAll('*')){
+      if(el.closest('.kb')||el.closest('defs')||el.closest('.face')||el.closest('.kzx'))continue;
+      for(const at of ['fill','stroke']){const v=(el.getAttribute(at)||'').toLowerCase();
+        if(v===fur||v===fur2||/^url\(#h\d+g\)$/.test(v)||kin(v))el.setAttribute(at,`url(#${id})`);}
+    }
+  }
+  if(o.kb&&o.accent){
+    let n=0;const acc=o.accent.toLowerCase();
+    for(const k of svg.querySelectorAll('.key')){const top=k.querySelector('.top rect');
+      if(top&&(top.getAttribute('fill')||'').toLowerCase()===acc){const c=SEVEN[n++%7];top.setAttribute('fill',c);const base=k.querySelector('rect');if(base&&base!==top)base.setAttribute('fill',shade(c,-.28));}}
+  }
+}
 const roles=Object.keys(MEME).map(id=>({id,name:MEME[id][0],quote:MEME[id][2].replace(/[“”]/g,''),lines:ROLE_LINES[id]||[]}));
 const genders=Object.keys(GENDER).map(id=>({id,label:GENDER[id].label,collar:GENDER[id].collar}));
 const personas=Object.keys(PERSONA).map(id=>({id,...PERSONA[id]}));
-return {roles,genders,personas,dress,roleFace,
+return {roles,genders,personas,dress,roleFace,rainbow,
   role:id=>roles.find(r=>r.id===id),gender:id=>genders.find(g=>g.id===id),persona:id=>personas.find(p=>p.id===id)};
 })();

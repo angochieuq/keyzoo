@@ -5,7 +5,7 @@
 const SOUND={ty:'Chít chíttttt~',suu:'Nghé ọọọọ~',dan:'Grừuuuuu~',mao:'Meowwwwww~',thin:'Gràoooooo~',ty2:'Xìiiiiiii~',
   ngo:'Hí híiiiii~',mui:'Be beeeeee~',than:'Uki ukiiii~',dau:'Ò ó oooooo~',tuat:'Gâu gâuuuuu~',hoi:'Ụt ịttttttt~',
   panda:'Ưm ưmmmmm~',capy:'Chilllll~',tho:'Hí hí, nhảy nhảy~',cao:'Ring ding ding~',canhcut:'Lạch bạch lạch bạch~',ech:'Ộp ộp ộppp~',thantai:'Gồng lên nàoooo~ tiền về!',
-  raica:'Ríu ríu ríuuu~',hama:'Ụmmm… cắn nè!',voi:'Pẹt pẹtttt~ (thổi kèn)',gautrucdo:'Giơ tay lên dọa nè!',luoi:'Từ… từ… thôi…~',vit:'Quạc quạc quạccc~',tuanloc:'Leng keng leng kenggg~',gian:'Sột soạt sột soạttt~',thanlan:'Chặc chặc chặccc~'};
+  raica:'Ríu ríu ríuuu~',hama:'Ụmmm… cắn nè!',voi:'Pẹt pẹtttt~ (thổi kèn)',gautrucdo:'Giơ tay lên dọa nè!',luoi:'Từ… từ… thôi…~',aq:'Ờ. Thì sao?',vit:'Quạc quạc quạccc~',tuanloc:'Leng keng leng kenggg~',gian:'Sột soạt sột soạttt~',thanlan:'Chặc chặc chặccc~'};
 
 /* câu riêng theo tính cách từng con (nói ngẫu nhiên lúc đang gõ) */
 const OWN={
@@ -59,6 +59,8 @@ const OWN={
        'Lười là một nghệ thuật đó…','Đợi tui… load… xíu…','Việc hôm nay… để mai… tui làm…'],
   tuanloc:['Mũi tui đỏ là do thức đêm chạy deadline đó!','Kéo xe quà mệt hơn kéo KPI nhiều!','Gạc tui làm móc treo áo khoác được nè!',
        'Leng keng! Lương tháng mười ba về chưa?','Ông già Noel cho tui nghỉ phép, sếp bạn thì không!','Tui gõ lẹ để còn đi phát quà!'],
+  aq:['Ờ. Rồi sao?','Deadline hả? Kệ deadline.','{Tui} nghe rồi. {Tui} không làm.','Họp nữa hả? Ờ.','Sếp nhắn hả? Để mai.','Tay này gõ, tay kia chào sếp.','Lương chưa về mà đòi KPI?','Nói nhiều quá, gõ đi.',
+      'Mặt {tui} vậy đó, không phải {tui} giận.','Chào thân ái và quyết thắng.','Việc gấp lắm hả? Ờ, gấp đi.','Tan làm chưa? Chưa hả. Ờ.'],
   gian:['Dép đâu rồi? Khoan, đừng lấy dép!','Cắt giảm nhân sự mấy đợt tui vẫn sống nè!','Chọc tui là tui bay lên mặt đó nha!',
        'Vụn bánh trên bàn phím là phần của tui!','Tắt đèn văn phòng là tới ca tui làm!','Tui nhanh hơn cả tin sếp sắp vào phòng!'],
   thanlan:['Tui bám trần nhà, nghe hết chuyện công ty!','Đứt đuôi tui mọc lại, trễ deadline thì không!','Chặc chặc! Có con muỗi kìa!',
@@ -102,6 +104,36 @@ const REMIND={
 const WHIP=['Á! Đánh tui chi vậy?!','Ớ ớ… tui gõ nhanh liền nè!','Dạ dạ, tui làm liền, đừng đánh!','Bạo lực công sở! Tui dỗi rồi đó!',
   'Đau! Mà thôi, tui làm tiếp…','Quất nữa là tui nghỉ việc luôn á!','Tư bản bóc lột thú cưng!','Ớ! Tui có làm gì đâu mà!'];
 
+/* one very sassy line per animal, recorded in three voices (sounds/voice/<id>-<voice>-s.mp3); setting "Giọng của thú cưng" */
+const SASS={ty:'Nhìn gì? Phô mai của tui, đừng có mơ!',suu:'Cày thì tui cày, còn sếp thì ngồi chơi ha!',dan:'Gầm một cái là im hết, khỏi nói nhiều!',mao:'Tui dễ thương chứ không có dễ dãi nha!',thin:'Rồng đây, không rảnh tiếp chuyện tào lao!',ty2:'Lưỡi tui chẻ đôi chứ tui không hai mặt như ai kia!',ngo:'Chạy deadline thì chạy, đừng có cưỡi lên đầu tui!',mui:'Be cái gì mà be, làm việc đi!',than:'Khỉ thiệt chứ, việc gì cũng tới tay tui!',dau:'Gáy sớm vậy đó, ai ngủ nướng thì ráng chịu!',tuat:'Tui sủa là có lý do, đừng có chọc!',hoi:'Mập thì sao? Mập cũng có giá nha!',panda:'Mắt thâm là do thức vì deadline của mấy người đó!',capy:'Tui chill chứ không có ngu nha!',tho:'Nhỏ mà có võ, đừng thấy hiền mà ăn hiếp!',cao:'Khôn như tui thì ai lừa cho nổi!',canhcut:'Lạnh lùng là phong cách, không phải chảnh!',ech:'Ngồi đáy giếng còn hơn ngồi nghe mấy người nói!',thantai:'Tiền thì tui hút, việc thì mấy người làm!',raica:'Đụng vô hòn đá của tui là tui cắn đó!',hama:'Miệng tui to nhưng tui không nhiều chuyện như ai kia!',voi:'Tui nhớ dai lắm, liệu hồn đó!',gautrucdo:'Giơ tay lên! Tui dữ lắm đó nha!',luoi:'Chậm mà chắc, còn hơn nhanh mà ẩu như ai kia!',aq:'Tác giả đây. Chê thì tự đi mà code!',vit:'Quạc cái gì, tui nói đúng chứ bộ!',tuanloc:'Mũi đỏ là do tức mấy người đó!',gian:'Dép còn không sợ, sợ gì mấy người!',thanlan:'Tặc lưỡi là tui đang chê đó, hiểu chưa!'};
+/* AQ is the author, not a pet: he has his own lines for every moment (main.js swaps them in by category).
+   Sharp tongue, zero patience, full of himself. {ai} = how the user is called. */
+const AQ_SAY={
+  greet:['AQ đây. Tác giả. Không phải thú cưng, nhớ giùm.','Lại là {ai} hả? Ờ, ngồi xuống gõ đi.','Mở máy rồi đó. Giờ thì làm việc, đừng nhìn tui.','Tui đẹp trai, tui biết. Gõ đi.',
+         'Chào. Xong. Đừng bắt chuyện.','Tui ngồi đây giám sát. Khỏi cảm ơn.'],
+  rand:['Gõ kiểu đó mà cũng gọi là làm việc hả?','Nhìn gì? Chưa thấy người đẹp trai gõ phím hả?','Code tui viết đó. Lỗi thì do {ai} dùng sai.','Deadline không tự chạy đâu, {ai} chạy đi.',
+        'Tui không khó tính. Tại {ai} làm ẩu.','Hỏi tui hả? Tự tra đi, tui bận đẹp trai.','Lương thấp thì ráng, than hoài tui nghe mệt.','Sếp khen {ai} hả? Chắc sếp nhìn lộn.',
+        'Tui nói thẳng: cái đó xấu. Làm lại.','Im lặng là vàng. {Ai} nên giàu lên đi.','Gõ sai chính tả kìa. Tui thấy hết.','Họp gì họp hoài, làm được cái gì chưa?',
+        'Ai cho {ai} lướt mạng? À, tui cũng đang lướt.','Thái độ hơn trình độ là có thật, {ai} thấy tui chưa?','Bớt nói, bớt sai. Áp dụng thử đi.','Tui cáu sẵn rồi, đừng châm thêm.',
+        'Cái gì khó quá thì... vẫn phải làm. Ai biểu đi làm.','{Ai} làm chậm vậy, rùa nó còn ngại.','Đừng hỏi "xong chưa". Hỏi nữa là chưa.','Tui không troll. Tui chỉ nói sự thật khó nghe.',
+        'Nhìn mặt tui nè: quan tâm lắm. Đùa đó.','KPI là của {ai}, mệt là của {ai}, tui chỉ ngồi coi.','Muốn tăng lương? Ngủ đi rồi mơ.','Việc hôm nay để mai. Mai để mốt. Ủa quen ha.',
+        'Có ý kiến thì giữ trong lòng giùm.','{Ai} gõ nữa đi, tui đang cần tiếng ồn để bực.','Xin lỗi, tui không nghe người làm sai nói.','Tui bất cần chứ không bất tài. Khác nhau đó.',
+        'Phong cách là thứ {ai} không tải về được.','Làm thì dở, hỏi thì nhiều. Combo quen quen.','Bug đó không phải bug. Đó là tính năng tui chưa giải thích.','Cà phê thì uống, việc thì không làm. Hay.',
+        'Tui nói ít. Nhưng câu nào cũng trúng tim đen.','Ờ ờ, {ai} giỏi. Được chưa? Gõ tiếp.','Đừng nhìn màn hình tui. Nhìn deadline kìa.','Tan làm đúng giờ là quyền. Làm xong việc là nghĩa vụ. Chọn đi.'],
+  much:['Gõ như đánh ghen vậy. Bàn phím có tội gì?','Gõ nhiều chưa chắc đúng. Thường là sai.','Từ từ thôi, não chạy kịp tay không đó?','Gõ hăng vậy chắc đang cãi nhau trên mạng.'],
+  fast:['Nhanh quá ha. Sai cũng nhanh luôn.','Tay nhanh hơn não. Kinh điển.','Gõ tốc độ đó mà xin tăng lương thì chậm rì.'],
+  long:['Gõ nãy giờ chưa xong? Viết tiểu thuyết hả?','Dài vậy ai đọc. Tui còn không đọc.','Viết ngắn thôi. Sếp đọc ba dòng là ngủ.'],
+  bs:['Xoá. Xoá nữa. Xoá hết đi cho rồi.','Gõ rồi xoá, giống hệt cuộc đời {ai}.','Sai thì xoá. Tui quen cảnh này rồi.','Xoá hoài, bàn phím nó khinh đó.'],
+  enter:['Gửi rồi đó. Hối hận chưa?','Enter mạnh tay vậy, giận ai hả?','Ờ, gửi đi. Sai tui không chịu trách nhiệm.'],
+  idle:['Ngồi im vậy là đang nghĩ hay đang ngủ?','Không gõ nữa hả? Giả bộ bận cũng không biết.','Tui thấy {ai} lười rồi nha.'],
+  sleep:['Tui nhắm mắt chút. Đừng có làm ồn.','Không ai làm việc thì tui ngủ. Công bằng.'],
+  wake:['Gì? Đang ngủ ngon. Phiền thiệt.','Ờ, dậy rồi. Vừa lòng chưa?'],
+  pet:['Đừng đụng. Tui không phải thú cưng.','Bỏ tay ra. Tóc tui mới vuốt.','Sờ nữa tui tính phí.','Thân lắm hả mà đụng?','Ờ, thương tui thì làm việc đi.'],
+  whip:['Đánh tác giả hả? Bản sau tui cho bàn phím {ai} liệt luôn.','Gan ha. Tui ghi sổ rồi đó.','Quất nữa đi. Tui lì lắm.','Bạo lực không giải quyết được deadline đâu.'],
+  drag:['Kéo tui đi đâu? Tui chưa cho phép.','Nhẹ tay. Hàng hiếm đó.','Đặt xuống. Tui tự biết đứng đâu đẹp.'],
+  morning:['Sáng rồi. Mặt {ai} nhìn như chưa ngủ.','Đi làm đúng giờ ha. Lạ dữ.'],
+  time:['Tới giờ ăn rồi. Ăn thì nhanh, làm thì chậm.','Thứ Sáu rồi đó. Đừng có nhìn đồng hồ nữa.','Giờ này mà còn ngồi đây, hoặc siêng hoặc khổ.'],
+};
 const LINES={
   much:['Gõ ít thôi!','Gõ gì mà như đánh trống trận vậy?','Bàn phím nó cũng biết đau đó nha!','Từ từ thôi, deadline chứ có phải cháy nhà đâu!',
         'Tay ơi là tay, nghỉ xíu đi!','Gõ hăng vậy lương có tăng không?','Gõ nữa là bàn phím bốc khói á!','Viết sớ dâng vua hả?',

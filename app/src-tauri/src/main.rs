@@ -46,6 +46,7 @@ const ANIMALS: &[(&str, &str)] = &[
     ("gian", "Gián"),
     ("thanlan", "Thằn lằn"),
     ("vit", "Vịt vàng"),
+    ("aq", "AQ"),
 ];
 /// key sound packs: "kb" = recorded mechanical clicks, the others are generated in the page
 const SOUNDS: [(&str, &str); 7] = [
@@ -134,6 +135,8 @@ struct Settings {
     role: String,
     gender: String,
     persona: String,
+    /// the pet's voice: "off", "call" (its own call) or "sass" (one very sassy line)
+    voice: String,
     /// the "get to know you" card was shown once
     asked: bool,
 }
@@ -161,6 +164,7 @@ impl Default for Settings {
             role: String::new(),
             gender: String::new(),
             persona: String::new(),
+            voice: "call".into(),
             asked: false,
         }
     }
@@ -201,7 +205,8 @@ fn save_profile(
     app: AppHandle,
     state: State<AppState>,
 ) {
-    let colour = |c: &str| c.is_empty() || (c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|h| h.is_ascii_hexdigit()));
+    // "rainbow" = the seven-colour option of the colour pickers
+    let colour = |c: &str| c.is_empty() || c == "rainbow" || (c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|h| h.is_ascii_hexdigit()));
     let clip = |t: &str, n: usize| t.trim().chars().take(n).collect::<String>();
     let mut s = state.settings.lock().unwrap();
     s.name = clip(&name, 20);
@@ -306,15 +311,12 @@ fn set_option(app: AppHandle, key: String, value: String) {
                 "gender" => s.gender = value,
                 _ => s.persona = value,
             },
+            "voice" if matches!(value.as_str(), "off" | "call" | "sass") => s.voice = value,
             "flip" => s.flip = on,
             "popups" => s.popups = on,
             "top" => {
                 s.on_top = on;
                 let _ = win.set_always_on_top(on);
-            }
-            "full" => {
-                s.full_body = on;
-                resize = true;
             }
             "auto" => autostart::set(&app, on),
             _ => return,
@@ -323,7 +325,7 @@ fn set_option(app: AppHandle, key: String, value: String) {
     if resize {
         let (size, full) = {
             let s = st.settings.lock().unwrap();
-            (s.size.clone(), s.full_body)
+            (s.size.clone(), false)
         };
         resize_keep_bottom(&win, &size, full);
     }
@@ -362,6 +364,7 @@ fn open_settings(app: &AppHandle) {
     let made = tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App("settings.html".into()))
         .additional_browser_args(&args)
         .title("KeyZoo – Cài đặt")
+        .skip_taskbar(true) // KeyZoo lives in the tray: no big taskbar button, not even for this window
         .inner_size(880.0, 640.0)
         .min_inner_size(680.0, 480.0)
         .center()
@@ -414,6 +417,9 @@ fn keep_visible(app: AppHandle) {
             continue;
         }
         let on_top = app.try_state::<AppState>().map(|s| s.settings.lock().unwrap().on_top).unwrap_or(true);
+        // Windows puts the taskbar button back after the window is shown again or Explorer restarts: keep taking it off
+        #[cfg(windows)]
+        let _ = win.set_skip_taskbar(true);
         #[cfg(windows)]
         if let Ok(h) = win.hwnd() {
             use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -934,7 +940,7 @@ fn main() {
                 .build(app)?;
 
             let win = app.get_webview_window("main").expect("main window");
-            apply_size(&win, &settings.size, settings.full_body);
+            apply_size(&win, &settings.size, false);
             let _ = win.set_always_on_top(settings.on_top);
             place(&win, settings.pos);
             let _ = win.show();
@@ -984,6 +990,23 @@ fn main() {
                             set_option(handle.clone(), k.into(), v.into());
                             std::thread::sleep(std::time::Duration::from_millis(700));
                         }
+                    }
+                });
+            }
+
+            // debug builds only: KEYZOO_TEST_UPDATE="2.0.1" runs the real self-update to that version a few seconds
+            // after start (download, checksum, replace this exe, start it again) and writes the outcome next to the exe
+            #[cfg(debug_assertions)]
+            if let Ok(ver) = std::env::var("KEYZOO_TEST_UPDATE") {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                    let res = updater::install(&ver);
+                    if let Ok(exe) = std::env::current_exe() {
+                        let _ = std::fs::write(exe.with_extension("update.log"), format!("{res:?}"));
+                    }
+                    if res == Ok(true) {
+                        handle.exit(0);
                     }
                 });
             }
