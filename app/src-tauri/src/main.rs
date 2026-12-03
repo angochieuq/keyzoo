@@ -164,7 +164,7 @@ impl Default for Settings {
             role: String::new(),
             gender: String::new(),
             persona: String::new(),
-            voice: "call".into(),
+            voice: "sass".into(),
             asked: false,
         }
     }

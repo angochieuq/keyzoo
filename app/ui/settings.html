@@ -140,7 +140,7 @@ function paint(){
   group('fur',FUR,S.furs[a.id]||'');group('kbc',KBC,S.kb||'');group('collar',COLLAR,S.collar||'');
   group('role',[['','Không'],...KZX.roles.map(r=>[r.id,r.name])],S.role||'');group('gender',[['','Không'],...KZX.genders.map(g=>[g.id,g.label])],S.gender||'');
   group('persona',[['','Mặc định'],...KZX.personas.map(p=>[p.id,p.label])],S.persona||'');
-  group('voice',[['off','Tắt'],['call','Tiếng kêu'],['sass','Câu đanh đá']],S.voice||'call');group('size',SIZES,S.size);group('kb',KBS2,S.kb_layout);group('sound',SOUNDS,S.sound_kind);
+  group('voice',[['off','Tắt'],['call','Tiếng kêu'],['sass','Câu đanh đá']],S.voice||'sass');group('size',SIZES,S.size);group('kb',KBS2,S.kb_layout);group('sound',SOUNDS,S.sound_kind);
   for(const c of document.querySelectorAll('[data-o]'))c.checked=c.dataset.o==='auto'?auto:!!S[{full:'full_body',top:'on_top'}[c.dataset.o]||c.dataset.o];
   $('pn').placeholder=a.name;if(document.activeElement!==$('pn'))$('pn').value=S.pets[a.id]||'';
   preview();

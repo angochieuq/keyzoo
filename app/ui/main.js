@@ -65,12 +65,22 @@ async function loadSounds(){
   try{
     actx=new AudioContext();
     await Promise.all(['k0','k1','k2','k3','k4','k5','k6','k7','space0','space1','enter','backspace','purr','mouse_down0','whip'].map(async n=>{
-      const r=await fetch(`sounds/${n}.mp3`);buf[n]=await actx.decodeAudioData(await r.arrayBuffer());}));
+      raw[n]=raw[n]||await (await fetch(`sounds/${n}.mp3`)).arrayBuffer();buf[n]=await actx.decodeAudioData(raw[n].slice(0));}));
   }catch(e){console.warn('sound off:',e);}
 }
+/* the sound engine can be left asleep (started before the sound device was ready, or the system wants a click first):
+   wake it on every sound and on every click in the window; if it stays asleep, build a fresh one */
+const raw={};let stuckAt=0;
+function wakeAudio(){
+  if(!actx||actx.state==='running'){stuckAt=0;return;}
+  actx.resume().catch(()=>{});
+  const now=Date.now();if(!stuckAt){stuckAt=now;return;}
+  if(now-stuckAt>3000){stuckAt=0;try{actx.close();}catch(e){}noise=null;for(const k in vbuf)delete vbuf[k];loadSounds();}
+}
+addEventListener('pointerdown',wakeAudio,true);
 function play(name,vol=.55,rate=1){
   if(!soundOn||!actx||!buf[name])return;
-  if(actx.state==='suspended')actx.resume();
+  wakeAudio();
   const s=actx.createBufferSource(),g=actx.createGain();
   s.buffer=buf[name];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(actx.destination);s.start();
 }
@@ -80,7 +90,7 @@ function play(name,vol=.55,rate=1){
 let soundKind='kb',noise=null;
 function synth(name,vol=1,p=1){
   if(!actx)return;
-  if(actx.state==='suspended')actx.resume().catch(()=>{});
+  wakeAudio();
   if(!noise){noise=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
   const t=actx.currentTime,out=actx.createGain();out.gain.value=vol;out.connect(actx.destination);
   const env=(node,at,peak,attack,decay)=>{const g=actx.createGain();g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(peak,at+attack);g.gain.exponentialRampToValueAtTime(.0001,at+attack+decay);node.connect(g).connect(out);return g;};
@@ -160,11 +170,19 @@ function voice(t){
   return first&&me.name&&Math.random()<.35?`${cap(who())} ơi! ${t}`:t;
 }
 /* the animal's own call, recorded in three voices; the voice follows the chosen gender (none = the male one) */
-let callAt=0;
+let callAt=0;const vbuf={};
 function callOut(){
   if(soundKind==='off'||Date.now()-callAt<2500)return;callAt=Date.now();
   if(me.voice==='off')return;
-  const a=new Audio(`sounds/voice/${cur.id}-${me.gender||'nam'}${me.voice==='sass'?'-s':''}.mp3`);a.volume=.85;a.play().catch(()=>{});
+  /* played through the same sound engine as the key clicks: a separate audio element can put that engine to sleep
+     on some systems (macOS reports it as "interrupted"), and then the key sounds stop */
+  const url=`sounds/voice/${cur.id}-${me.gender||'nam'}${me.voice==='sass'?'-s':''}.mp3`;
+  if(!actx){const a=new Audio(url);a.volume=.85;a.play().catch(()=>{});return;}
+  wakeAudio();
+  (async()=>{try{
+    vbuf[url]=vbuf[url]||await actx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+    const src=actx.createBufferSource(),g=actx.createGain();src.buffer=vbuf[url];g.gain.value=.85;src.connect(g).connect(actx.destination);src.start();
+  }catch(e){console.warn('voice off:',e);}})();
 }
 function say(cat,text,{force=false,ms=3800,raw=false}={}){
   const now=Date.now();
@@ -369,7 +387,7 @@ window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu')
 let remJson='';
 function applySettings(s){
   soundKind=s.sound_kind||'kb';soundOn=soundKind!=='off';popupsOn=s.popups!==false;
-  me={name:s.name||'',call:s.call||'bạn',self:s.selfcall||'',kb:s.kb||'',collar:s.collar||'',pets:s.pets||{},furs:s.furs||{},role:s.role||'',gender:s.gender||'',persona:s.persona||'',voice:s.voice||'call'};
+  me={name:s.name||'',call:s.call||'bạn',self:s.selfcall||'',kb:s.kb||'',collar:s.collar||'',pets:s.pets||{},furs:s.furs||{},role:s.role||'',gender:s.gender||'',persona:s.persona||'',voice:s.voice||'sass'};
   layoutKeys(s.kb_layout,s.flip);
   const r=JSON.stringify(s.remind);if(r!==remJson){remJson=r;setReminders(s.remind);} // timers restart only when reminders change
   const a=A.find(a=>a.id===s.animal)||cur||A[3],changed=a!==cur;cur=a;
