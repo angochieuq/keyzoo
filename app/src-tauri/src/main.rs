@@ -614,6 +614,17 @@ mod key_poll {
     pub fn start(app: AppHandle) {
         std::thread::spawn(move || {
             // no permission / no X display yet: keep trying, the user may grant it while the app runs
+            // macOS: device_query's own check opens the Accessibility prompt on EVERY call, so a 3-second retry
+            // made the prompt come back for ever. Ask once, then wait with the check that does not prompt.
+            #[cfg(target_os = "macos")]
+            {
+                use macos_accessibility_client::accessibility::{application_is_trusted, application_is_trusted_with_prompt};
+                if !application_is_trusted_with_prompt() {
+                    while !application_is_trusted() {
+                        std::thread::sleep(Duration::from_secs(3));
+                    }
+                }
+            }
             let dev = loop {
                 if let Some(d) = DeviceState::checked_new() {
                     break d;

@@ -1,6 +1,6 @@
 [package]
 name = "keyzoo"
-version = "2.0.0"
+version = "2.0.1"
 description = "KeyZoo - so thu ban phim"
 edition = "2021"
 
@@ -20,6 +20,9 @@ sha2 = "0.11"
 
 [target.'cfg(not(windows))'.dependencies]
 device_query = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+macos-accessibility-client = "0.0.1"
 
 [profile.release]
 opt-level = "s"

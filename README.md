@@ -23,7 +23,7 @@ Vào mục [**Releases**](../../releases/latest):
 >
 > **Quyền admin (Windows):** tài khoản admin sẽ được hỏi UAC khi mở KeyZoo bằng tay; KeyZoo chạy quyền admin để thú cưng thấy cả phím gõ trong các cửa sổ chạy admin. "Mở cùng Windows" khi đó dùng Task Scheduler (tác vụ *KeyZoo*), bật máy không bị hỏi. Tài khoản thường chạy bình thường, không bị hỏi gì. Nếu không gõ được chữ có dấu trong cửa sổ *Cài đặt*, gõ ở chỗ khác (Zalo, Notepad…) rồi dán vào bằng Ctrl+V.
 >
-> **macOS:** app chưa được Apple ký nên lần đầu mở sẽ bị chặn. Chuột phải vào KeyZoo → **Open** → **Open**. Nếu báo "bị hỏng", chạy `xattr -cr /Applications/KeyZoo.app` trong Terminal. Sau đó bật KeyZoo trong **System Settings → Privacy & Security → Input Monitoring** (và **Accessibility** nếu được hỏi), nếu không thú cưng sẽ không thấy phím bạn gõ.
+> **macOS:** app chưa được Apple công chứng nên lần đầu mở sẽ bị chặn ("developer cannot be verified"). Bấm **Cancel**, rồi chuột phải vào KeyZoo trong Applications → **Open** → **Open**. Trên macOS 15 trở lên: vào **System Settings → Privacy & Security**, kéo xuống bấm **Open Anyway**. Nếu báo "bị hỏng", chạy `xattr -cr /Applications/KeyZoo.app` trong Terminal. KeyZoo sẽ xin quyền **Accessibility** một lần: bật KeyZoo trong **System Settings → Privacy & Security → Accessibility** (và **Input Monitoring** nếu thấy), nếu không thú cưng sẽ không thấy phím bạn gõ. Mỗi lần cập nhật bản mới trên Mac phải bật lại quyền này một lần. Bản v2.0.0 trên Mac hỏi quyền liên tục, hãy dùng v2.0.1 trở lên.
 >
 > **Linux:** cần phiên đăng nhập X11, hoặc app chạy qua XWayland. Trên Wayland thuần, thú cưng có thể không thấy phím gõ ở các app khác. Nền trong suốt cần trình quản lý cửa sổ có compositor (GNOME, KDE đều có sẵn).
 >

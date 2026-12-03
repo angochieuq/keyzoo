@@ -530,7 +530,8 @@ async function installUpdate(){
 /* away for 5+ minutes: hold the reminder and give it within ~15 s of coming back */
 setInterval(()=>{
   const now=Date.now();
-  if(!$setup.hidden||!$remind.hidden||!$alert.hidden||now-lastKey>300000)return;
+  if(now-lastKey>300000){wasAway=true;return;}
+  if(!$setup.hidden||!$remind.hidden||!$alert.hidden)return;
   /* end of the working day: once 5 minutes before, once on time (each once a day, within half an hour) */
   if(rem.work_end){
     const d=new Date(),[h,m]=rem.work_end.split(':').map(Number),end=new Date(d).setHours(h,m,0,0),day=d.toDateString();
@@ -540,9 +541,18 @@ setInterval(()=>{
   }
   const k=RKEYS.find(k=>due[k]&&now>=due[k]);
   const n=moreDue.findIndex(d=>d&&now>=d);
+  /* reminders never pile up: only one is shown. The others that are also due start over after an absence
+     (one reminder per return to the desk), and otherwise wait 5 minutes for their turn */
+  const later=(d,every)=>d&&now>=d?now+(wasAway?every*60000:300000):d;
+  if(k||n>=0){
+    for(const x of RKEYS)if(x!==k)due[x]=later(due[x],rem[x]);
+    moreDue=moreDue.map((d,i)=>!k&&i===n?d:later(d,rem.more[i].every));
+  }
+  wasAway=false;
   if(k){due[k]=now+rem[k]*60000;note=null;remindNow(k);}
   else if(n>=0){moreDue[n]=now+rem.more[n].every*60000;remindNote(n);}
 },15000);
+let wasAway=false;
 function paintRemind(){
   for(const el of $remind.querySelectorAll('select[data-r]')){const k=el.dataset.r,opts=EVERY.includes(rdraft[k])?EVERY:[...EVERY,rdraft[k]].sort((a,b)=>a-b);
     el.innerHTML=opts.map(m=>`<option value="${m}"${rdraft[k]===m?' selected':''}>${m?'mỗi '+m+' phút':'Tắt'}</option>`).join('');}
