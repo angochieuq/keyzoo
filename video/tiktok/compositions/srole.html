@@ -1,0 +1,43 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+  </style>
+  <div id="root" data-composition-id="srole" data-width="1080" data-height="1920">
+    <div id="srole-pet" class="pet" data-layout-ignore></div>
+    <div id="srole-meme" class="meme">Giờ nó có chức vụ luôn 💼</div>
+    <div id="srole-c1" class="chip">Sếp tổng 😤</div>
+    <div id="srole-c2" class="chip">Kế toán khó tính 🧾</div>
+    <div id="srole-c3" class="chip">Shipper 📦</div>
+    <div id="srole-c4" class="chip" style="color:#7fd3ff">Nam ♂</div>
+    <div id="srole-c5" class="chip" style="color:#f39bb2">Nữ ♀</div>
+    <div id="srole-c6" class="chip" style="color:#b48cf2">LGBT 🌈</div>
+  </div>
+  <script>
+    (function () {
+      const tag = { tag: "Mochi" };
+      KZ.pet("srole-pet", "mao", [
+        { k: "plain", ex: "happy", extra: tag },
+        { k: "r1", ex: "idle", extra: tag, me: { role: "dan" } },
+        { k: "r2", ex: "idle", extra: tag, me: { role: "mao" } },
+        { k: "r3", ex: "idle", extra: tag, me: { role: "tuanloc" } },
+        { k: "g1", ex: "idle", extra: tag, me: { role: "tuanloc", gender: "nam" } },
+        { k: "g2", ex: "idle", extra: tag, me: { role: "tuanloc", gender: "nu" } },
+        { k: "g3", ex: "idle", extra: tag, me: { role: "tuanloc", gender: "lgbt" } },
+      ]);
+      const tl = gsap.timeline({ paused: true });
+      tl.set("#srole-pet", { transformOrigin: "50% 100%", scale: 1 }, 0);
+      KZ.show(tl, "srole-pet", "plain", 0);
+      tl.fromTo("#srole-meme", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(1.7)" }, 0);
+      // one costume change per beat: three office roles, then the three genders
+      const at = [1.7, 2.75, 3.8, 4.85, 5.5, 6.15], end = 6.9;
+      ["r1", "r2", "r3", "g1", "g2", "g3"].forEach((k, i) => {
+        const id = "#srole-c" + (i + 1), t = at[i];
+        KZ.show(tl, "srole-pet", k, t);
+        tl.fromTo("#srole-pet", { scale: 1 }, { scale: 1.08, duration: 0.1, yoyo: true, repeat: 1, ease: "power2.out" }, t);
+        tl.fromTo(id, { scale: 0.3, opacity: 0, rotation: i % 2 ? 6 : -6 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.16, ease: "back.out(2.5)" }, t);
+        tl.to(id, { scale: 1.2, opacity: 0, duration: 0.1, ease: "power2.in" }, (i < 5 ? at[i + 1] : end) - 0.1);
+      });
+      window.__timelines["srole"] = tl;
+    })();
+  </script>
+</template>

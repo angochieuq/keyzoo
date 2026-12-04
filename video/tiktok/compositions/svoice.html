@@ -1,0 +1,34 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+  </style>
+  <div id="root" data-composition-id="svoice" data-width="1080" data-height="1920">
+    <div id="svoice-pet" class="pet" data-layout-ignore></div>
+    <div id="svoice-pet2" class="pet" data-layout-ignore></div>
+    <div id="svoice-meme" class="meme">Nó còn biết NÓI 🗣️</div>
+    <div id="svoice-b1" class="bubble" style="top:590px">Tui dễ thương chứ không có dễ dãi nha! 💅</div>
+    <div id="svoice-b2" class="bubble" style="top:590px">Dép còn không sợ, sợ gì mấy người! 😤</div>
+  </div>
+  <script>
+    (function () {
+      KZ.pet("svoice-pet", "mao", [...KZ.typing("focus").map((s) => ({ ...s, extra: { tag: "Mochi" } })), { k: "say", ex: "shy", extra: { tag: "Mochi" } }]);
+      KZ.pet("svoice-pet2", "gian", [{ k: "say", ex: "happy", me: { gender: "nu" } }]);
+      const tl = gsap.timeline({ paused: true });
+      tl.set(["#svoice-pet", "#svoice-pet2"], { transformOrigin: "50% 100%", scale: 1 }, 0);
+      tl.set("#svoice-pet2", { x: 1100 }, 0);
+      KZ.show(tl, "svoice-pet2", "say", 0);
+      tl.fromTo("#svoice-meme", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(1.7)" }, 0);
+      KZ.type(tl, "svoice-pet", 0, 4.0);
+      // the cat's own voice (the app's recording), with its line in the bubble
+      KZ.show(tl, "svoice-pet", "say", 4.0);
+      tl.fromTo("#svoice-pet", { scale: 1 }, { scale: 1.1, duration: 0.2, ease: "power3.out" }, 4.0);
+      tl.fromTo("#svoice-b1", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.7)" }, 4.0);
+      tl.to("#svoice-b1", { opacity: 0, scale: 0.6, duration: 0.12 }, 6.85);
+      // the cockroach takes over
+      tl.to("#svoice-pet", { x: -1100, duration: 0.25, ease: "power3.in" }, 6.8);
+      tl.to("#svoice-pet2", { x: 0, duration: 0.3, ease: "back.out(1.4)" }, 6.95);
+      tl.fromTo("#svoice-b2", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.7)" }, 7.2);
+      window.__timelines["svoice"] = tl;
+    })();
+  </script>
+</template>

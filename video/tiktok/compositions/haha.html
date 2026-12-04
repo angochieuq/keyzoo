@@ -1,0 +1,31 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; }
+    .haha { position: absolute; left: 96px; width: 220px; top: 836px; text-align: center; font: 900 58px/0.95 "Montserrat", sans-serif; color: #ffe14a;
+            -webkit-text-stroke: 8px #111; paint-order: stroke fill; opacity: 0; }
+    .haha.r { left: 590px; }
+  </style>
+  <div id="root" data-composition-id="haha" data-width="1080" data-height="1920" data-layout-allow-overlap>
+    <div id="haha-0" class="haha">HA HA<br>HA! 😂</div>
+    <div id="haha-1" class="haha r">HA HA<br>HA! 😂</div>
+    <div id="haha-2" class="haha">HA HA<br>HA! 😂</div>
+    <div id="haha-3" class="haha r">HA HA<br>HA! 😂</div>
+    <div id="haha-4" class="haha">HA HA<br>HA! 😂</div>
+    <div id="haha-5" class="haha r">HA HA<br>HA! 😂</div>
+    <div id="haha-6" class="haha">HA HA<br>HA! 😂</div>
+    <div id="haha-7" class="haha r">HA HA<br>HA! 😂</div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      // popped in at each laugh of the narrator, shaken, then thrown away
+      [0.36, 8.47, 24.12, 29.99, 40.11, 45.57, 60.41, 64.91].forEach((t, i) => {
+        const id = "#haha-" + i, r = i % 2 ? 10 : -10;
+        tl.fromTo(id, { scale: 0.2, opacity: 0, rotation: -r * 2 }, { scale: 1, opacity: 1, rotation: r, duration: 0.18, ease: "back.out(3)" }, t);
+        tl.to(id, { rotation: -r * 0.6, duration: 0.09, yoyo: true, repeat: 5, ease: "sine.inOut" }, t + 0.18);
+        tl.to(id, { scale: 1.5, opacity: 0, y: -80, duration: 0.18, ease: "power2.in" }, t + 0.9);
+      });
+      window.__timelines["haha"] = tl;
+    })();
+  </script>
+</template>
