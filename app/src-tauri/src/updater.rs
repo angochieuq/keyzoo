@@ -1,7 +1,7 @@
 //! Self-update from GitHub releases, the way KuroCat does it (no signing keys):
 //! find the newest tag, download this build's file, check its SHA-256 against the digest GitHub
-//! publishes for the asset, then swap it in and restart. Windows only; macOS and Linux open the
-//! download page. The only data sent is a plain request to github.com.
+//! publishes for the asset, then swap it in and restart. Windows, macOS and Linux (AppImage, or the .deb through pkexec);
+//! when that fails the download page opens. The only data sent is a plain request to github.com.
 use std::process::Command;
 
 const REPO: &str = "angochieuq/keyzoo";
@@ -82,14 +82,75 @@ pub fn install(ver: &str) -> Result<bool, String> {
     Ok(true)
 }
 
-#[cfg(not(windows))]
-pub fn install(_ver: &str) -> Result<bool, String> {
-    open_page();
-    Ok(false)
+/// macOS: mount the release's dmg, copy KeyZoo.app beside the running one, swap the two, restart.
+/// curl does not mark the file as downloaded from the internet, so Gatekeeper does not ask again.
+#[cfg(target_os = "macos")]
+pub fn install(ver: &str) -> Result<bool, String> {
+    if parse(ver) == (0, 0, 0) {
+        return Err("Số phiên bản không hợp lệ.".into());
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    // .../KeyZoo.app/Contents/MacOS/keyzoo
+    let app = exe.ancestors().nth(3).filter(|p| p.extension().is_some_and(|e| e == "app"))
+        .ok_or("KeyZoo không chạy từ gói .app.")?.to_path_buf();
+    let dmg = download(ver, &format!("MacOS-KeyZoo-v{ver}.dmg"))?;
+    let mnt = std::env::temp_dir().join("keyzoo-update-mnt");
+    let _ = run("hdiutil", &["detach", "-force", &mnt.to_string_lossy()]);
+    run("hdiutil", &["attach", "-nobrowse", "-readonly", "-mountpoint", &mnt.to_string_lossy(), &dmg.to_string_lossy()])
+        .ok_or("Không mở được file dmg.")?;
+    let (new, old) = (app.with_extension("app.new"), app.with_extension("app.old"));
+    let _ = std::fs::remove_dir_all(&new);
+    let _ = std::fs::remove_dir_all(&old);
+    let copied = run("ditto", &[&mnt.join("KeyZoo.app").to_string_lossy(), &new.to_string_lossy()]).is_some();
+    let _ = run("hdiutil", &["detach", "-force", &mnt.to_string_lossy()]);
+    let _ = std::fs::remove_file(&dmg);
+    if !copied {
+        let _ = std::fs::remove_dir_all(&new);
+        return Err("Không chép được bản mới (thư mục Applications bị khoá quyền?).".into());
+    }
+    // a running app's bundle can be renamed: move it aside, put the new one in its place
+    std::fs::rename(&app, &old).map_err(|_| "Không thay được KeyZoo (thư mục bị khoá quyền?).")?;
+    if std::fs::rename(&new, &app).is_err() {
+        let _ = std::fs::rename(&old, &app);
+        return Err("Không đặt được bản mới vào chỗ cũ.".into());
+    }
+    // start it after this one has exited (only one KeyZoo may run at a time)
+    Command::new("sh").args(["-c", "sleep 2; open \"$0\"", &app.to_string_lossy()]).spawn().map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+/// Linux: an AppImage is swapped in place like the Windows exe; the .deb is installed with pkexec
+/// (the system asks for the password), then KeyZoo starts again.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn install(ver: &str) -> Result<bool, String> {
+    use std::os::unix::fs::PermissionsExt;
+    if parse(ver) == (0, 0, 0) {
+        return Err("Số phiên bản không hợp lệ.".into());
+    }
+    let target = if let Some(img) = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from) {
+        let tmp = download(ver, &format!("Linux-KeyZoo-v{ver}.AppImage"))?;
+        let new = img.with_extension("AppImage.new");
+        std::fs::copy(&tmp, &new).map_err(|_| "Không chép được bản mới (thư mục bị khoá quyền?).")?;
+        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755));
+        // a running AppImage can be replaced: its mounted copy stays until it exits
+        std::fs::rename(&new, &img).map_err(|_| "Không thay được KeyZoo (thư mục bị khoá quyền?).")?;
+        img
+    } else {
+        let deb = download(ver, &format!("Linux-KeyZoo-Ubuntu-Debian-v{ver}.deb"))?;
+        let ok = run("pkexec", &["apt-get", "install", "-y", "--allow-downgrades", &deb.to_string_lossy()]).is_some();
+        let _ = std::fs::remove_file(&deb);
+        if !ok {
+            return Err("Chưa cài được bản mới (chưa nhập mật khẩu?).".into());
+        }
+        std::env::current_exe().map_err(|e| e.to_string())?
+    };
+    // start it after this one has exited (only one KeyZoo may run at a time)
+    Command::new("sh").args(["-c", "sleep 2; exec \"$0\"", &target.to_string_lossy()]).spawn().map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 /// download release asset `name` of version `ver` to the temp folder, checked against GitHub's SHA-256
-#[cfg(windows)]
 fn download(ver: &str, name: &str) -> Result<std::path::PathBuf, String> {
     let api = format!("https://api.github.com/repos/{REPO}/releases/tags/v{ver}");
     let json = run("curl", &["-sL", "--fail", "--max-time", "30", "-H", "User-Agent: KeyZoo", &api])
@@ -112,10 +173,14 @@ fn download(ver: &str, name: &str) -> Result<std::path::PathBuf, String> {
     Ok(tmp)
 }
 
-/// left over by a "run directly" update
+/// left over by a "run directly" update (Windows) or the old app bundle (macOS)
 pub fn cleanup() {
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::fs::remove_file(exe.with_extension("exe.old"));
+        #[cfg(target_os = "macos")]
+        if let Some(app) = exe.ancestors().nth(3).filter(|p| p.extension().is_some_and(|e| e == "app")) {
+            let _ = std::fs::remove_dir_all(app.with_extension("app.old"));
+        }
     }
 }
 
@@ -124,6 +189,16 @@ fn sha256(path: &std::path::Path) -> Option<String> {
     use sha2::{Digest, Sha256};
     let data = std::fs::read(path).ok()?;
     Some(Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect())
+}
+
+#[cfg(not(windows))]
+fn sha256(path: &std::path::Path) -> Option<String> {
+    let p = path.to_string_lossy();
+    #[cfg(target_os = "macos")]
+    let out = run("shasum", &["-a", "256", &p])?;
+    #[cfg(not(target_os = "macos"))]
+    let out = run("sha256sum", &[&p])?;
+    Some(String::from_utf8(out).ok()?.split_whitespace().next()?.to_ascii_lowercase())
 }
 
 #[cfg(test)]

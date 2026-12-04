@@ -630,6 +630,21 @@ mod key_poll {
                         std::thread::sleep(Duration::from_secs(3));
                     }
                 }
+                // Reading key state (CGEventSourceKeyState) also needs Input Monitoring; Accessibility alone gives the
+                // mouse buttons but every key reads as "up". Ask once; macOS only applies the grant to a new process,
+                // so restart when it arrives.
+                #[link(name = "CoreGraphics", kind = "framework")]
+                extern "C" {
+                    fn CGPreflightListenEventAccess() -> bool;
+                    fn CGRequestListenEventAccess() -> bool;
+                }
+                if !unsafe { CGPreflightListenEventAccess() } {
+                    unsafe { CGRequestListenEventAccess() };
+                    while !unsafe { CGPreflightListenEventAccess() } {
+                        std::thread::sleep(Duration::from_secs(3));
+                    }
+                    app.restart();
+                }
             }
             let dev = loop {
                 if let Some(d) = DeviceState::checked_new() {
