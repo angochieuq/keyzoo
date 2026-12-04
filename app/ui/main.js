@@ -55,7 +55,7 @@ addEventListener('resize',()=>{if(els){const t=els.head.getAttribute('transform'
 function setFace(e){
   if(e===ex||!els)return;
   if(e==='sleepy')say('sleep',pick(LINES.sleep));
-  ex=e;els.face.innerHTML=e==='idle'&&KZX.roleFace(cur,me.role,true)||face(cur,e,true); // at rest the pet wears its role's face
+  ex=e;els.look=null;els.face.innerHTML=e==='idle'&&KZX.roleFace(cur,me.role,true)||face(cur,e,true); // at rest the pet wears its role's face
 }
 function flash(e,ms){if(alertKey)return;setFace(e);exUntil=Date.now()+ms;} // a reminder on screen keeps its own face
 
@@ -262,6 +262,7 @@ function follow(){
   }
   look.x+=(tx-look.x)*.2;look.y+=(ty-look.y)*.2;
   const t=`translate(${look.x.toFixed(2)} ${look.y.toFixed(2)})`;
+  if(els.look===t)return;els.look=t; // eyes still: nothing to redraw
   els.face.querySelectorAll('.eyes,.blinkEyes').forEach(g=>g.setAttribute('transform',t));
   if(!E.H&&!cur.blob)els.head.setAttribute('transform', // a one-piece animal's head outline is part of its body: only the eyes follow
     `translate(${(look.x*.7).toFixed(2)} ${(look.y*.5).toFixed(2)}) rotate(${(look.x*1.1).toFixed(2)} 120 150)`);
@@ -280,7 +281,10 @@ function loop(now){
       const e=E[n],p=P[n];
       if(now-p.t>e.hold){p.tx=e.home[0];p.ty=e.home[1];}
       p.x+=(p.tx-p.x)*e.speed;p.y+=(p.ty-p.y)*e.speed;p.lift*=.8;
-      const y=p.y-p.lift*e.lift;
+      // settle exactly, then skip the redraw while nothing moves (the paws used to be redrawn every frame)
+      if(Math.abs(p.tx-p.x)<.01)p.x=p.tx;if(Math.abs(p.ty-p.y)<.01)p.y=p.ty;if(p.lift<.001)p.lift=0;
+      const y=p.y-p.lift*e.lift,k=p.x+' '+y;
+      if(p.k===k)continue;p.k=k;
       if(e.kind==='head'){els.head.setAttribute('transform',headXf(e,[p.x,y]));continue;}
       const g=els[n];
       if(e.taper){const t=tube(taperPts(e,[p.x,y]));g.querySelector('.tf').setAttribute('d',t.fill);g.querySelector('.te').setAttribute('d',t.edge);continue;}
@@ -395,6 +399,7 @@ function applySettings(s){
 }
 (async()=>{
   applySettings(await invoke('get_settings'));
+  if(await invoke('lite').catch(()=>false))document.documentElement.classList.add('lite');
   requestAnimationFrame(loop);
   loadSounds();
   say('greet',me.name?`Chào ${who()}! ${SOUND[cur.id]} ${cap(self())} là ${pn()} nè, hôm nay ${self()} gõ phụ ${me.call} nha!`

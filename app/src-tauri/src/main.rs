@@ -496,6 +496,13 @@ fn check_update(app: &AppHandle, manual: bool) -> bool {
     ver.is_some()
 }
 
+/// true when the pet is drawn without the GPU (Linux + nouveau): the page then drops its endless idle animation,
+/// which would keep the CPU busy redrawing every frame
+#[tauri::command]
+fn lite() -> bool {
+    cfg!(target_os = "linux") && std::path::Path::new("/sys/module/nouveau").exists()
+}
+
 /// "Cập nhật ngay": download, check and start the new version, then quit this one
 #[tauri::command]
 async fn install_update(app: AppHandle, ver: String) -> Result<(), String> {
@@ -899,6 +906,14 @@ fn drop_legacy_autostart() -> bool {
 }
 
 fn main() {
+    // Linux with the nouveau driver (old GeForce cards): WebKitGTK's GPU painting fails there, the pet never shows
+    // and the driver can hang the whole desktop (seen on a GeForce 210). Mesa's software OpenGL draws the same
+    // picture on the CPU. (Turning WebKit's compositing or DMA-BUF renderer off instead leaves trails on the
+    // transparent window.) Other drivers keep the GPU. Set before any thread starts; the user's own value wins.
+    #[cfg(target_os = "linux")]
+    if lite() && std::env::var_os("LIBGL_ALWAYS_SOFTWARE").is_none() {
+        std::env::set_var("LIBGL_ALWAYS_SOFTWARE", "1");
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
@@ -906,7 +921,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![get_settings, show_menu, save_profile, save_reminders, pause_keys, install_update, set_option, get_autostart, try_remind, check_update_now])
+        .invoke_handler(tauri::generate_handler![get_settings, show_menu, save_profile, save_reminders, pause_keys, install_update, lite, set_option, get_autostart, try_remind, check_update_now])
         .on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()))
         .on_window_event(|win, ev| {
             if win.label() != "main" {

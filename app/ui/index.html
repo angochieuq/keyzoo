@@ -72,6 +72,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
 @keyframes chatPop{0%{transform:scale(0) rotate(-20deg);opacity:0}30%{transform:scale(1.15) rotate(0);opacity:1}100%{transform:scale(1);opacity:1}}
 /* animation (same as the approved draft) */
 .breath{transform-box:view-box;transform-origin:130px 200px;animation:breath 3.2s ease-in-out infinite}
+.lite .breath{animation:none} /* drawn without the GPU: no endless redraw while idle */
 @keyframes breath{50%{transform:scale(1.018,1.012)}}
 .blinkEyes{display:none}
 .blinking .eyes{display:none}.blinking .blinkEyes{display:inline}

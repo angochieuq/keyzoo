@@ -27,6 +27,8 @@ Vào mục [**Releases**](../../releases/latest):
 >
 > **Linux:** cần phiên đăng nhập X11, hoặc app chạy qua XWayland. Trên Wayland thuần, thú cưng có thể không thấy phím gõ ở các app khác. Nền trong suốt cần trình quản lý cửa sổ có compositor (GNOME, KDE đều có sẵn).
 >
+> **Linux, card Nvidia đời cũ (driver nouveau, ví dụ GeForce 210):** từ v2.0.5 KeyZoo tự vẽ bằng CPU (OpenGL phần mềm) và bỏ nhịp thở lúc đứng yên. Bản cũ hơn trên các máy này không hiện thú cưng và có thể làm treo màn hình.
+
 > **Tự cập nhật (từ v2.0.0):** KeyZoo tự xem trên GitHub có bản mới không (lúc mở máy và mỗi 3 tiếng, hoặc chuột phải → *Kiểm tra cập nhật*). Có bản mới thì hiện thẻ **"Cập nhật ngay"**: KeyZoo tự tải, kiểm tra mã SHA-256 của file rồi tự cài và mở lại. Windows: bản Cài đặt tự chạy trình cài, bản Chạy luôn tự thay file. macOS (từ v2.0.4): tự thay KeyZoo.app. Linux (từ v2.0.4): bản AppImage tự thay file, bản .deb hỏi mật khẩu máy rồi tự cài. Không tự cài được thì mở trang tải về. Máy Mac và Linux đang chạy v2.0.3 trở về trước cần tải v2.0.4 một lần bằng tay; máy Windows đang chạy v1.8.1 trở về trước cần tải bản mới một lần bằng tay.
 >
 > Đang dùng bản cũ "12 Con Giáp"? Thoát bản cũ rồi chạy KeyZoo. KeyZoo giữ nguyên con vật, kích thước, vị trí đã chọn và tự tắt mục khởi động cùng Windows của bản cũ.
