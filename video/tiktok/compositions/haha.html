@@ -19,7 +19,7 @@
     (function () {
       const tl = gsap.timeline({ paused: true });
       // popped in at each laugh of the narrator, shaken, then thrown away
-      [0.36, 8.47, 24.12, 29.99, 40.11, 45.57, 60.41, 64.91].forEach((t, i) => {
+      [0.38, 8.92, 24.57, 30.44, 40.56, 46.92, 61.76, 66.26].forEach((t, i) => {
         const id = "#haha-" + i, r = i % 2 ? 10 : -10;
         tl.fromTo(id, { scale: 0.2, opacity: 0, rotation: -r * 2 }, { scale: 1, opacity: 1, rotation: r, duration: 0.18, ease: "back.out(3)" }, t);
         tl.to(id, { rotation: -r * 0.6, duration: 0.09, yoyo: true, repeat: 5, ease: "sine.inOut" }, t + 0.18);

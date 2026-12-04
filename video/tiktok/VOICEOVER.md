@@ -6,13 +6,13 @@ Thẻ `[laughs]` là tiếng cười của người đọc; mỗi chỗ cười 
 
 | Cảnh | Lời |
 | --- | --- |
-| s1 | [laughs] Cài con mèo này lên máy công ty... và đây là hậu quả! |
+| s1 | [laughs] Thử cài con mèo này lên máy tính công ty... và đây là hậu quả! |
 | sname | Đặt tên cho nó, rồi bắt nó gọi bạn là bé yêu. [laughs] Sến chưa! |
 | ssound | Mỗi phím gõ một tiếng, nghe thử nè! |
 | srole | Giờ nó có chức vụ luôn. Sếp tổng, kế toán khó tính, shipper... [laughs] đủ cả công ty! |
 | svoice | Nó còn biết nói. Mà câu nào cũng đanh đá! [laughs] |
 | s2 | Sếp vừa đi ngang, nó biết liền bé yêu Alt Tab. [laughs] |
-| s4 | Gõ sai một chữ, nó khóc cho bạn coi. |
+| s4 | Bạn gõ sai một chữ thôi... là nó khóc cho bạn coi. |
 | s5 | Bấm đúp vào nó hả? [laughs] Bạo lực công sở! Nó dỗi luôn. |
 | s6 | Mười giờ, bắt bạn uống nước. Không uống là nó héo. |
 | s7 | Năm giờ năm lăm, nó còn háo hức hơn bạn. |
