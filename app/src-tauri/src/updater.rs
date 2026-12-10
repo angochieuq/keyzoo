@@ -143,6 +143,9 @@ pub fn install(ver: &str) -> Result<bool, String> {
         if !ok {
             return Err("Chưa cài được bản mới (chưa nhập mật khẩu?).".into());
         }
+        // Cinnamon (Linux Mint) drops KeyZoo from its menu after the upgrade until it restarts: a .desktop file
+        // appearing and going in the user's own folder makes the menu read the launchers again
+        let _ = run("sh", &["-c", "d=\"${XDG_DATA_HOME:-$HOME/.local/share}/applications\"; mkdir -p \"$d\" && touch \"$d/keyzoo-refresh.desktop\" && sleep 1 && rm -f \"$d/keyzoo-refresh.desktop\""]);
         std::env::current_exe().map_err(|e| e.to_string())?
     };
     // start it after this one has exited (only one KeyZoo may run at a time)
