@@ -1,0 +1,36 @@
+dialog.specimen{width:min(92vw,445px);height:min(87vh,432px);max-width:none;max-height:none;overflow:hidden;padding:0;border:0;border-radius:22px;background:#fff8e9;color:#193943;box-shadow:0 12px 46px #00182c57;font:600 14px "Segoe UI",sans-serif}
+.specimen[open]{display:grid;grid-template-rows:1fr auto;animation:fishZoom .32s cubic-bezier(.2,.86,.25,1.15)}
+.specimen::backdrop{background:#031e33a6;backdrop-filter:blur(3px)}
+@keyframes fishZoom{from{opacity:.3;transform:translateY(18px) scale(.62)}}
+.waterglass{position:relative;isolation:isolate;overflow:hidden;background:#155765}
+.seaLight{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.waterglass>i{opacity:.42;position:absolute;bottom:-14px;width:var(--b);height:var(--b);border-radius:50%;border:1px solid #e3ffff75;box-shadow:inset 1px 1px #fff7;animation:breatheUp 7s linear infinite;z-index:-1}
+@keyframes breatheUp{to{bottom:106%;transform:translateX(22px)}}
+.fishPool,.fishPool>.tank{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.fishPool:active{cursor:grabbing}
+.fishPool>.tank{filter:drop-shadow(0 13px 13px #001e3236);pointer-events:none}
+.fishPool img{position:absolute;aspect-ratio:1}
+.fishPlace,.spinHint{position:absolute;z-index:1;color:white;pointer-events:none;white-space:nowrap}
+.fishPlace{top:14px;left:15px;background:#063949a8;padding:6px 12px;border-radius:18px;font-size:13px}
+.spinHint{bottom:11px;left:50%;transform:translateX(-50%);font-size:12px;text-shadow:0 1px 3px #22374b}
+.specimen button{border:0;display:grid;place-items:center;font:600 26px/1 "Segoe UI";width:36px;height:36px;background:#dfede5;color:#164739;padding:0;border-radius:50%;box-shadow:none}
+.specimen button:hover{background:#ffe190}
+.specimen .fishClose{position:absolute;right:11px;top:10px;z-index:2;background:#fffcf1;font-size:21px}
+.fishCaption{display:flex;justify-content:space-between;align-items:center;text-align:center;padding:14px 17px}
+.fishCaption b{display:block;font-size:21px}.fishCaption small{font-size:13px;color:#516569}.fishCaption [disabled]{visibility:hidden}
+@media(max-height:355px),(max-width:350px){
+ dialog.specimen{height:96vh}.fishCaption{padding:5px 8px}.fishCaption b{font-size:15px}.fishCaption small{font-size:10px}
+ .fishPlace{top:6px;left:6px;font-size:10px;padding:3px 7px}.spinHint{display:none}
+ .specimen button{width:26px;height:26px;font-size:17px}.specimen .fishClose{right:6px;top:5px}
+}
+@media(prefers-reduced-motion: reduce){.specimen[open],.waterglass>i{animation:none}}
+[data-species]{cursor:zoom-in}
+[data-species]:hover img{transform:scale(1.13)}
+[data-species] img{transition:transform .18s}
+button[data-species]{border:0;padding:0;background:none}
+button.fx[data-species]{border-bottom:3px solid var(--common);padding:5px 3px;background:#f5f8f8;font:inherit;font-size:11px;line-height:1.25}
+button.fx.rare[data-species]{border-color:var(--rare);background:#eef4ff}
+button.fx.epic[data-species]{border-color:var(--epic);background:#f7efff}
+button.fx.legend[data-species]{border-color:var(--legend);background:linear-gradient(#fff8e0,#ffefc2)}
+.catchrow button[data-species]{position:relative;width:34px;height:34px;border-radius:9px;background:#ffffff2e;display:grid;place-items:center;text-align:center;color:white}
+.catchrow button.bigf{box-shadow:0 0 0 2px #ffd23f inset}

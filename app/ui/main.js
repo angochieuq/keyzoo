@@ -16,22 +16,18 @@ function pickTrend(){
   return TREND[i];
 }
 
-let cur=A[3],E={},P={},els=null,ex='idle',exUntil=0,lastKey=Date.now(),lastPet=0,bs=[],wagT=0;
+let cur=A[3],els=null,ex='idle',exUntil=0,lastKey=Date.now(),lastPet=0,bs=[],wagT=0;
+let queEnabled=false,fishing=false;
 
 function mount(){
   document.documentElement.style.setProperty('--vh',VH);
-  const f7=me.furs[cur.id]==='rainbow',k7=me.kb==='rainbow';
-  $pet.innerHTML=art({...cur,...(me.furs[cur.id]&&!f7&&{fur:me.furs[cur.id]}),...(me.kb&&!k7&&{accent:me.kb}),...(me.collar?{collar:me.collar}:KZX.gender(me.gender)&&{collar:KZX.gender(me.gender).collar}),...(me.pets[cur.id]&&{tag:me.pets[cur.id]})},'idle',{anim:true});
+  // Keep the key popup overlay separate from either renderer.
+  $pet.innerHTML='<svg viewBox="0 0 300 '+VH+'"><g class="headG"><g class="face"/></g><g class="fx"/></svg>';
   const svg=$pet.querySelector('svg');
-  KZX.dress(svg,cur,me);KZX.rainbow(svg,{fur:f7,furColor:cur.fur,fur2:cur.fur2,top:cur.head[0]-cur.head[2],kb:k7,accent:cur.accent});
-  const rf=KZX.roleFace(cur,me.role,true);if(rf)svg.querySelector('.face').innerHTML=rf;
-  fitTags(svg);
-  E=rig(cur);P={};
-  for(const n in E)P[n]={x:E[n].home[0],y:E[n].home[1],tx:E[n].home[0],ty:E[n].home[1],lift:0,t:0};
+
   els={svg,head:svg.querySelector('.headG'),fx:svg.querySelector('.fx'),face:svg.querySelector('.face')};
-  for(const n in E)if(n!=='H')els[n]=svg.querySelector(`.eff[data-e="${n}"]`);
-  ex='idle';measureHead();
-  if(alertKey){els.svg.classList.add('st-'+alertKey);setFace(STATE_FACE[alertKey]);}
+  KZQue.mount($pet,queEnabled,FLIP,cur.id,me);
+  if(Date.now()>=exUntil)ex='idle';measureHead();
   moveMouse();
 }
 /* using the mouse counts as being there: a sleeping pet wakes up */
@@ -55,9 +51,9 @@ addEventListener('resize',()=>{if(els){const t=els.head.getAttribute('transform'
 function setFace(e){
   if(e===ex||!els)return;
   if(e==='sleepy')say('sleep',pick(LINES.sleep));
-  ex=e;els.look=null;els.face.innerHTML=e==='idle'&&KZX.roleFace(cur,me.role,true)||face(cur,e,true); // at rest the pet wears its role's face
+  ex=e;els.look=null;
 }
-function flash(e,ms){if(alertKey)return;setFace(e);exUntil=Date.now()+ms;} // a reminder on screen keeps its own face
+function flash(e,ms){setFace(e);exUntil=Date.now()+ms;}
 
 /* ---- sound: KuroCat's keyboard clicks (MIT) ---- */
 let soundOn=true,actx=null;const buf={};
@@ -136,6 +132,7 @@ const PACKS={
 };
 function clickFor(code){
   if(soundKind==='off')return;
+  if(KeyTones.added.has(soundKind)){wakeAudio();KeyTones.play(actx,soundKind,code);return;}
   if(soundKind!=='kb'&&PACKS[soundKind]){const enter=code==='Enter'||code==='NumpadEnter';PACKS[soundKind](enter||code==='Space'||code==='Backspace'||code==='Mouse',enter);return;}
   if(code==='Mouse')play('mouse_down0',.6);
   else if(code==='Space')play(pick(['space0','space1']));
@@ -151,13 +148,13 @@ const CD={whip:0,remind:0,much:180000,long:1500000,bs:45000,enter:120000,rand:42
   copy:90000,paste:90000,undo:60000,save:120000,alttab:120000,shot:60000,caps:120000,idle:0,morning:0,fast:240000,update:0};
 /* ---- who the pet is talking to (menu "Đặt Tên - Màu Sắc…"): name, how to call them, colours ---- */
 let me={name:'',call:'bạn',self:'',kb:'',collar:'',pets:{},furs:{}};
-const pn=()=>me.pets[cur.id]||cur.name; // the pet's own name, else the animal's
+const pn=()=>me.pets[cur.id]||(cur.id==='gautrucdo'?'Quế':cur.name);
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const personal=()=>!!me.name||me.call!=='bạn'||!!me.self;
 /* the pet's word for itself: chosen, else "tui" with bạn/em and "em" with everything else (anh, chị, sếp, 3by, ox…) */
 const self=()=>me.self||(me.call==='bạn'||me.call==='em'?'tui':'em');
 const who=()=>me.call+(me.name?' '+me.name:'');
-const extraLines=()=>[...(KZX.role(me.role)?.lines||[]),...(KZX.persona(me.persona)?.lines||[])]; // lines of the chosen role and personality
+const extraLines=()=>KZX.persona(me.persona)?.lines||[];
 const fill=l=>l.replaceAll('{ai}',who()).replaceAll('{Ai}',cap(who())).replaceAll('{tui}',self()).replaceAll('{Tui}',cap(self()));
 /* pick a line of a category, mixing in the personal ones once the user set a name or a way to be called */
 const pk=c=>pick(personal()&&MINE[c]?[...LINES[c],...MINE[c].map(fill)]:LINES[c]);
@@ -170,19 +167,27 @@ function voice(t){
   return first&&me.name&&Math.random()<.35?`${cap(who())} ơi! ${t}`:t;
 }
 /* the animal's own call, recorded in three voices; the voice follows the chosen gender (none = the male one) */
-let callAt=0;const vbuf={};
-function callOut(){
-  if(soundKind==='off'||Date.now()-callAt<2500)return;callAt=Date.now();
-  if(me.voice==='off')return;
-  /* played through the same sound engine as the key clicks: a separate audio element can put that engine to sleep
-     on some systems (macOS reports it as "interrupted"), and then the key sounds stop */
-  const url=`sounds/voice/${cur.id}-${me.gender||'nam'}${me.voice==='sass'?'-s':''}.mp3`;
-  if(!actx){const a=new Audio(url);a.volume=.85;a.play().catch(()=>{});return;}
-  wakeAudio();
-  (async()=>{try{
-    vbuf[url]=vbuf[url]||await actx.decodeAudioData(await (await fetch(url)).arrayBuffer());
-    const src=actx.createBufferSource(),g=actx.createGain();src.buffer=vbuf[url];g.gain.value=.85;src.connect(g).connect(actx.destination);src.start();
-  }catch(e){console.warn('voice off:',e);}})();
+let voiceToken=0,playing;
+const vbuf={};
+function stopVoice(){
+  voiceToken++;
+  if(playing){
+    if(playing.stop)playing.stop();else playing.pause();
+    playing=null;
+  }
+}
+async function callOut(){
+  stopVoice();
+  if(soundKind==='off'||me.voice==='off')return;
+  const token=voiceToken,url=`sounds/voice/${cur.id}-${me.gender||'nam'}${me.voice==='sass'?'-s':''}.mp3`;
+  try{
+    if(!actx){playing=new Audio(url);playing.volume=.85;await playing.play();return;}
+    wakeAudio();
+    vbuf[url]??=await actx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+    if(token!==voiceToken)return;
+    const src=actx.createBufferSource(),g=actx.createGain();src.buffer=vbuf[url];g.gain.value=.85;
+    src.connect(g).connect(actx.destination);playing=src;src.start();
+  }catch(e){if(token===voiceToken)console.warn('voice off:',e);}
 }
 function say(cat,text,{force=false,ms=3800,raw=false}={}){
   const now=Date.now();
@@ -190,7 +195,7 @@ function say(cat,text,{force=false,ms=3800,raw=false}={}){
   if(!force&&now-lastSay<GAP)return false;
   cd[cat]=lastSay=now;
   if(cur.id==='aq'&&!raw&&AQ_SAY[cat])text=fill(pick(AQ_SAY[cat]));   // the author speaks his own lines, never a pet's
-  if(cat==='greet'||cat==='pet'){if(me.voice==='sass'&&!raw&&soundKind!=='off'&&SASS[cur.id])text=SASS[cur.id];callOut();}
+  if(cat==='greet'){if(me.voice==='sass'&&!raw&&soundKind!=='off'&&SASS[cur.id])text=SASS[cur.id];callOut();}
   $bubble.textContent=raw?text:voice(text);placeBubble();$bubble.classList.add('show');
   clearTimeout(say.t);say.t=setTimeout(()=>$bubble.classList.remove('show'),ms);
   return true;
@@ -199,7 +204,7 @@ function say(cat,text,{force=false,ms=3800,raw=false}={}){
 /* sit the bubble right on top of the head, tail pointing at it, clamped inside the window */
 /* topmost point of the resting head (ears, horns, comb included), measured once per animal */
 let headTopPx=0;
-function measureHead(){headTopPx=els.head.getBoundingClientRect().top;}
+function measureHead(){headTopPx=$pet.getBoundingClientRect().top+innerWidth*.04;}
 function placeBubble(){
   const ax=130*innerWidth/300;
   $bubble.style.bottom=Math.max(0,innerHeight-headTopPx+12)+'px'; // 12 = tail + a small gap above the ears
@@ -207,6 +212,84 @@ function placeBubble(){
   $bubble.style.left=left+'px';
   $bubble.style.setProperty('--tx',Math.max(14,Math.min(w-14,ax-left))+'px');
 }
+
+// The desktop window is the only writer of activity counts and daily rewards.
+const buddyLink=document.getElementById('buddyLink');
+buddyLink.onclick=()=>invoke('show_buddy');
+let lastTouch=0,clockAt=Date.now(),lastMode;
+function updateActivity(s){
+  const mode=s.fishingMode;
+  if(lastMode!==mode){
+    if(mode==='companion'){
+      localStorage.removeItem('kz.landing');
+      document.querySelector('.kz-award')?.remove();
+      if(lastMode)$bubble.classList.remove('show');
+    }
+    lastMode=mode;
+  }
+  const text='Cấp pet '+KZBuddy.awarded(s,cur.id).level;
+  if(buddyLink.lastChild.textContent!==text)buddyLink.lastChild.textContent=text;
+  buddyLink.hidden=fishing||!!alertKey;
+  bagHelp.hidden=mode!=='auto'||fishing||!!alertKey||KZG.held(s)<KZG.bagCap(s)||KZG.ROD[s.rod-1].sellFee!==null;
+}
+function notifyBuddy(s,reward){
+  if(!reward||s.fishingMode!=='companion'||alertKey)return;
+  const {goal,gift,level}=reward;
+  const payout=goal&&(goal.coins?'+'+goal.coins+' xu':'+1 trứng');
+  flash(gift?'caught':'love',1800);
+  KZHarbor.celebrate({buddy:true,opened:[],title:gift?'Pet lên cấp '+level+'!':'Xong nhiệm vụ!',
+    detail:gift?[gift.title,payout].filter(Boolean).join(' · '):goal.name+' · '+payout},'desk');
+}
+function work(){
+  const s=KZG.load(localStorage),r=KZG.addKeys(s,1);
+  const reward=KZBuddy.record(s,cur.id,'keys',lastTouch=Date.now());
+  KZG.save(localStorage,s);
+  if(reward)notifyBuddy(s,reward);
+  else if(r.boxes)say('egg','Có Blind Box mới! Vào Săn mồi để khui hộp nhé.',{raw:true,ms:4000});
+  else if(r.eggs&&s.fishingMode==='companion')say('egg','Có trứng mới! Mở Đồng hành để nhận quà nhé.',{force:true,raw:true,ms:4000});
+}
+function playWithPet(action){
+  const s=KZG.load(localStorage),level=KZBuddy.awarded(s,cur.id).level;
+  const special=KZBuddy.gifts.find(g=>g.act&&g.act===action);
+  const canUse=special&&KZBuddy.requirement(action)<=level;
+  if(!fishing){
+    flash(canUse?'happy':Math.random()<.5?'love':'shy',1600);
+    reactTo(canUse?action:'pet');
+  }
+  const reward=KZBuddy.record(s,cur.id,'pats',lastTouch=Date.now());
+  KZG.save(localStorage,s);notifyBuddy(s,reward);
+}
+/* idle fishing runs in the pet window because it is always open: one tick a second, time away counts on the first one */
+const FISH_SAY={common:'',rare:'Hiếm! ',epic:'Cực hiếm!! ',legend:'HUYỀN THOẠI!!! '};
+const bagHelp=document.getElementById('bagHelp');
+bagHelp.onclick=()=>invoke('show_game');
+setInterval(()=>{
+  const s=KZG.load(localStorage),before=KZG.progress(s),lv=s.level,full=KZG.held(s)>=KZG.bagCap(s);
+  const bait=KZG.activeBait(s),now=Date.now();
+  const active=now>=lastTouch&&now-lastTouch<60000&&now-clockAt<4000;
+  clockAt=now;
+  const reward=active?KZBuddy.record(s,cur.id,'seconds',now):null;
+  const auto=s.fishingMode==='auto',got=auto?KZG.fishTick(s,now):[];
+  if(active||auto)KZG.save(localStorage,s);
+  updateActivity(s);notifyBuddy(s,reward);
+  if(!got.length)return;
+  const best=got.reduce((a,f)=>f.price>a.price?f:a),bonus=got.reduce((a,f)=>a+f.bonus,0),nowFull=!full&&KZG.held(s)>=KZG.bagCap(s)&&KZG.ROD[s.rod-1].sellFee===null;   // several at once (after time away): name the best
+  const award=KZG.milestone(before,s),empty=bait&&!KZG.activeBait(s);
+  const featured=got.find(f=>f.signature&&f.isNew)||best;
+  if(fishing){
+    const landing={id:featured.id,kg:featured.kg,count:got.reduce((total,f)=>total+f.n,0),big:featured.big,isNew:featured.isNew,award,at:now};
+    if(award)localStorage.setItem('kz.landing',JSON.stringify(landing));
+    else window.__TAURI__.event.emitTo('pond','que-catch',landing).catch(()=>{});
+  }else if(award){
+    flash('caught',2600);
+    KZHarbor.celebrate(award,'desk',()=>invoke('show_game'));
+  }else if(empty&&!nowFull){
+    return say('fish','Đã hết '+bait.name.toLowerCase()+'. Pet vẫn câu được. Gắn mồi mới trong Giỏ cá nhé!',{force:true,raw:true,ms:4500});
+  }
+  const a=s.away?.at===now?s.away:null,h=a&&Math.floor(a.ms/36e5),m=a&&Math.round(a.ms%36e5/6e4);   // a report made on this very tick
+  if(a)return say('fish',`Lúc vắng ${[h&&h+' giờ',m&&m+' phút'].filter(Boolean).join(' ')}: câu được ${a.n} con${a.big?` (${a.big} cá khủng)`:''}${a.sold?` · tự bán +${a.sold.toLocaleString('vi-VN')} xu`:''}${s.level>lv?` · Lên cấp ${s.level}!`:''}`,{force:true,raw:true,ms:7000});
+  say('fish',`${FISH_SAY[best.rarity]}${best.big?'Cá khủng! ':''}${best.name}${got.length>1?' +'+(got.length-1):''}${s.level>lv?` · Lên cấp ${s.level}!`:''}${bonus?` · Sổ cá +${bonus} xu`:''}${nowFull?' · Giỏ đầy rồi, bán cá đi!':''}`,
+    {force:best.rarity!=='common'||s.level>lv||bonus>0||nowFull,raw:true,ms:nowFull?4500:3200});},1000);
 
 /* ---- key label popups (like KuroCat): the pressed key's label pops out of the keyboard and floats up ---- */
 let popupsOn=true;
@@ -239,75 +322,39 @@ function effect(name,k){
 }
 function press(code,btn){
   if(!els)return;
-  const k=KMAP[code]||LETTERS[Math.floor(Math.random()*LETTERS.length)],now=performance.now();
-  if(code!=='Mouse')for(const [n,dx] of pickOf(cur)(k)){const p=P[n];if(!p)continue;p.tx=k.cx+dx;p.ty=k.cy-1;p.lift=1;p.t=now;} // the mouse clicks by itself
-  const el=els.svg.querySelector(`.key[data-code="${k.code}"]`);
-  setTimeout(()=>{ // the key bounces and clicks when the paw / beak / tail lands on it
-    clickFor(code);keyPopup(k,code,btn);
-    if(el){el.classList.remove('hit');void el.getBoundingClientRect();el.classList.add('hit');}
-  },cur.hoof?70:cur.peck?60:30);
+  if(!fishing)KZQue.press(code);
+  const k=KMAP[code]||LETTERS[Math.floor(Math.random()*LETTERS.length)];
+  setTimeout(()=>{clickFor(code);keyPopup(k,code,btn);},cur.hoof?70:cur.peck?60:30);
   if(code==='Mouse'){awake();return;} // moods and effects are for typing
   (cur.fx?cur.fx(k):[]).forEach(f=>effect(f,k));
   mood(code);
 }
 
 /* ---- eyes (and head) follow the mouse ---- */
-let mouse=null;const look={x:0,y:0};
-function toView([rx,ry]){const k=300/innerWidth,top=innerHeight-innerWidth*VH/300;return [rx*k,(ry-top)*k];}
-function follow(){
-  let tx=0,ty=0;
-  if(mouse){
-    const [vx,vy]=toView(mouse),dx=vx-130,dy=vy-(cur.eyeY||104),d=Math.hypot(dx,dy)||1,m=Math.min(1,d/120)*4.6;
-    tx=dx/d*m;ty=dy/d*m*.8;
-  }
-  look.x+=(tx-look.x)*.2;look.y+=(ty-look.y)*.2;
-  const t=`translate(${look.x.toFixed(2)} ${look.y.toFixed(2)})`;
-  if(els.look===t)return;els.look=t; // eyes still: nothing to redraw
-  els.face.querySelectorAll('.eyes,.blinkEyes').forEach(g=>g.setAttribute('transform',t));
-  if(!E.H&&!cur.blob)els.head.setAttribute('transform', // a one-piece animal's head outline is part of its body: only the eyes follow
-    `translate(${(look.x*.7).toFixed(2)} ${(look.y*.5).toFixed(2)}) rotate(${(look.x*1.1).toFixed(2)} 120 150)`);
-}
+let mouse=null;
 /* clicks pass through the transparent parts of the window; only the drawing itself catches them */
 let ignoring=false;
 function hitTest([rx,ry]){
   const el=document.elementFromPoint(rx,ry);
-  const over=!!(el&&el.closest&&(el.closest('.card')||el.closest('#pet svg')&&el.tagName.toLowerCase()!=='svg'));
+  const over=!!(el&&el.closest&&(el.closest('.card,#bagHelp,#buddyLink,.kz-award button')||(KZQue.active&&KZQue.hit(rx,ry))));
   if(over===ignoring){ignoring=!over;win.setIgnoreCursorEvents(ignoring).catch(()=>{});}
 }
 
 function loop(now){
-  if(els){
-    for(const n in E){
-      const e=E[n],p=P[n];
-      if(now-p.t>e.hold){p.tx=e.home[0];p.ty=e.home[1];}
-      p.x+=(p.tx-p.x)*e.speed;p.y+=(p.ty-p.y)*e.speed;p.lift*=.8;
-      // settle exactly, then skip the redraw while nothing moves (the paws used to be redrawn every frame)
-      if(Math.abs(p.tx-p.x)<.01)p.x=p.tx;if(Math.abs(p.ty-p.y)<.01)p.y=p.ty;if(p.lift<.001)p.lift=0;
-      const y=p.y-p.lift*e.lift,k=p.x+' '+y;
-      if(p.k===k)continue;p.k=k;
-      if(e.kind==='head'){els.head.setAttribute('transform',headXf(e,[p.x,y]));continue;}
-      const g=els[n];
-      if(e.taper){const t=tube(taperPts(e,[p.x,y]));g.querySelector('.tf').setAttribute('d',t.fill);g.querySelector('.te').setAttribute('d',t.edge);continue;}
-      const d=e.kind==='tail'?tailD(e.base,[p.x,y]):armD(n,[p.x,y]);
-      g.querySelectorAll('.ao,.af,.ah,.as').forEach(x=>x.setAttribute('d',d));
-      if(e.kind==='arm'){const t=armTube(n,[p.x,y],cur);g.querySelector('.at').setAttribute('d',t.fill);g.querySelector('.ate').setAttribute('d',t.edge);}
-      const pw=g.querySelector('.pw');if(pw)pw.setAttribute('transform',`translate(${p.x.toFixed(1)} ${y.toFixed(1)})`);
-    }
-    follow();
-  }
+  if(KZQue.active&&!fishing)KZQue.frame(now,mouse,ex);
   requestAnimationFrame(loop);
 }
 
 /* ---- mood + things it says ---- */
 const SLEEP_MS=3*60*1000;
-let keys=[],session=Date.now(),lastCtrl=0,lastAlt=0,idleSaid=false;
+let lastRush=0,keys=[],session=Date.now(),lastCtrl=0,lastAlt=0,idleSaid=false;
 const morningDay={v:''};
 /* reactions to shortcuts: returns true when it already said something */
 function shortcut(code,now){
   if(code.startsWith('Control')){lastCtrl=now;return false;}
   if(code.startsWith('Alt')){lastAlt=now;return false;}
   const ctrl=now-lastCtrl<700;
-  const r=(cat,face)=>{if(say(cat,pick(LINES[cat]))){if(face)flash(face,1200);return true;}return false;};
+  const r=(cat,face)=>{if(say(cat,pick(LINES[cat]))){reactTo(cat);if(face)flash(face,1200);return true;}return false;};
   if(ctrl&&code==='KeyC')return r('copy','surprised');
   if(ctrl&&code==='KeyV')return r('paste','grumpy');
   if(ctrl&&code==='KeyZ')return r('undo','shy');
@@ -316,6 +363,9 @@ function shortcut(code,now){
   if(code==='PrintScreen')return r('shot','love');
   if(code==='CapsLock')return r('caps','surprised');
   return false;
+}
+function reactTo(event){
+  if(!fishing)KZQue.perform(event);
 }
 function mood(code){
   const now=Date.now();
@@ -328,13 +378,17 @@ function mood(code){
   if(ex==='sleepy'){flash('surprised',1200);say('wake',pick(LINES.wake),{force:true});}
   else if(code==='Backspace'){
     bs=bs.filter(t=>now-t<3000);bs.push(now);
-    if(bs.length>=6){flash('cry',1400);say('bs',pick(LINES.bs));}
-    else if(bs.length>=4){flash('grumpy',1100);say('bs',pick(LINES.bs));}
+    if(bs.length>=6){flash('cry',1400);reactTo('bs');say('bs',pick(LINES.bs));}
+    else if(bs.length>=4){flash('grumpy',1100);reactTo('bs');say('bs',pick(LINES.bs));}
   }
-  else if(code==='Enter'&&now>exUntil){flash('happy',700);if(Math.random()<.12)say('enter',pick(LINES.enter));}
+  else if((code==='Enter'||code==='NumpadEnter')&&now>exUntil){
+    flash('happy',700);reactTo('enter');say('enter',pick(LINES.enter));
+  }
   const burst=keys.filter(t=>now-t<5000).length;
   if(keys.length>200&&say('much',pick(LINES.much)))flash('grumpy',1500);
-  else if(burst>40&&say('fast',pick(LINES.fast)))flash('surprised',1300);
+  else if(burst>40&&now>exUntil&&now-lastRush>9000){
+    lastRush=now;flash('fast',1300);reactTo('fast');say('fast',pick(LINES.fast));
+  }
   else if(now-session>25*60000&&say('long',pick(LINES.long)))flash('shy',1500);
   else if(Math.random()<.004){const r=Math.random();say('rand',extraLines().length&&Math.random()<.45?fill(pick(extraLines())):personal()&&Math.random()<.35?fill(pick(MINE.any)):r<.25?pick(OWN[cur.id]):r<.9?pickTrend():pick(LINES.rand));}
   lastKey=now;
@@ -346,7 +400,7 @@ setInterval(()=>{
   else setFace('idle');
   /* left alone for a while (but not asleep yet): say something once */
   const quiet=now-Math.max(lastKey,lastPet);
-  if(!idleSaid&&quiet>90000&&quiet<SLEEP_MS-20000&&say('idle',pk('idle')))idleSaid=true;
+  if(!idleSaid&&quiet>90000&&quiet<SLEEP_MS-20000&&say('idle',pk('idle'))){idleSaid=true;reactTo('idle');}
 },250);
 setInterval(()=>{if(!els||!['idle','focus'].includes(ex))return;els.svg.classList.add('blinking');setTimeout(()=>els.svg.classList.remove('blinking'),150);},3400);
 /* time-of-day lines, each at most once per day (late: once per 45 min) while someone is typing */
@@ -362,10 +416,11 @@ setInterval(()=>{
 },30000);
 
 /* ---- mouse: drag to move, click to pet, right-click for the menu ---- */
+const dragPet=KZAct.drag(win,flash);
 let down=null;
 $pet.addEventListener('mousedown',e=>{if(e.button===0)down={x:e.screenX,y:e.screenY};});
 window.addEventListener('mousemove',e=>{
-  if(down&&Math.abs(e.screenX-down.x)+Math.abs(e.screenY-down.y)>4){down=null;flash('surprised',1200);say('drag',pick(LINES.drag),{force:true});win.startDragging();}
+  if(down&&Math.abs(e.screenX-down.x)+Math.abs(e.screenY-down.y)>4){down=null;dragPet();reactTo('drag');say('drag',pick(LINES.drag),{force:true});}
 });
 /* double-click = crack the whip (idea from OpenWhip): the pet flinches and gets back to work */
 /* the whip (OpenWhip-style): two lashes from the corners, a "CHÁT!" burst and a crack each, the pet flinches */
@@ -381,39 +436,61 @@ $pet.addEventListener('dblclick',()=>{
 });
 window.addEventListener('mouseup',()=>{
   if(!down)return;down=null;lastPet=Date.now();
-  flash(Math.random()<.5?'love':'shy',1600);
-  say('pet',Math.random()<.35?SOUND[cur.id]:pk('pet'),{force:true,ms:2600});
-  if(cur.id==='mao'||cur.id==='dan')play('purr',.5);
+  playWithPet();
 });
 window.addEventListener('contextmenu',e=>{e.preventDefault();invoke('show_menu');});
 
 /* everything chosen in the settings window (Rust sends the whole lot again after each change) */
 let remJson='';
 function applySettings(s){
+  queEnabled=!!s.que_3d;
+  fishing=!!s.fishing;
   soundKind=s.sound_kind||'kb';soundOn=soundKind!=='off';popupsOn=s.popups!==false;
-  me={name:s.name||'',call:s.call||'bạn',self:s.selfcall||'',kb:s.kb||'',collar:s.collar||'',pets:s.pets||{},furs:s.furs||{},role:s.role||'',gender:s.gender||'',persona:s.persona||'',voice:s.voice||'sass'};
+  me={name:s.name||'',call:s.call||'bạn',self:s.selfcall||'',kb:s.kb||'',kb_layout:s.kb_layout,collar:s.collar||'',pets:s.pets||{},furs:s.furs||{},gender:s.gender||'',persona:s.persona||'',voice:s.voice||'sass'};
+  if(soundKind==='off'||me.voice==='off')stopVoice();
   layoutKeys(s.kb_layout,s.flip);
   const r=JSON.stringify(s.remind);if(r!==remJson){remJson=r;setReminders(s.remind);} // timers restart only when reminders change
   const a=A.find(a=>a.id===s.animal)||cur||A[3],changed=a!==cur;cur=a;
   mount();return changed;
 }
 (async()=>{
-  applySettings(await invoke('get_settings'));
+  const initial=await invoke('get_settings');
+  if(!localStorage.getItem(KZG.KEY)&&!initial.fishing){
+    const fresh=KZG.fresh();KZG.setMode(fresh,'companion');KZG.save(localStorage,fresh);
+  }
+  applySettings(initial);
+  updateActivity(KZG.load(localStorage));
+  window.addEventListener('storage',e=>{if(e.key===KZG.KEY)updateActivity(KZG.load(localStorage));});
+  await listen('activity-choice',({payload:mode})=>{
+    const s=KZG.load(localStorage);
+    if(mode==='desk')return KZBuddy.choose(s.fishingMode==='auto'?'auto':'companion',true);
+    return KZBuddy.choose(mode);
+  });
+  await listen('buddy-pat',({payload})=>{
+    if(payload?.id===cur.id)playWithPet(payload.act);
+  });
   if(await invoke('lite').catch(()=>false))document.documentElement.classList.add('lite');
   requestAnimationFrame(loop);
   loadSounds();
-  say('greet',me.name?`Chào ${who()}! ${SOUND[cur.id]} ${cap(self())} là ${pn()} nè, hôm nay ${self()} gõ phụ ${me.call} nha!`
-                     :`${SOUND[cur.id]} Tui là ${pn()} nè, gõ phụ bạn nha!`,{force:true,ms:4500});
+  let demo=0;
+  await listen('key-preview',()=>{
+    const run=++demo;
+    ['KeyD','KeyJ','Space','Enter'].forEach((code,i)=>setTimeout(()=>{
+      if(run!==demo||soundKind==='off')return;
+      clickFor(code);if(!fishing)KZQue.press(code);
+    },i*184));
+  });
   await listen('reload',e=>{const snd=soundKind;
     if(applySettings(e.payload)){flash('happy',1200);say('greet',`${SOUND[cur.id]} ${pn()} tới rồi đây!`,{force:true,ms:3500});}
-    if(soundKind!==snd)clickFor('KeyA');});
+    if(soundKind!==snd){demo++;clickFor('KeyA');}});
   await listen('try',e=>{const m=/^more:(\d)$/.exec(e.payload);if(m&&rem.more?.[+m[1]])remindNote(+m[1]);else if(ALERT[e.payload]){note=null;remindNow(e.payload);}});
   await listen('update',e=>{const {ver,current,offline}=e.payload;
     if(ver)showUpdate(ver);
     else say('update',offline?'Không kết nối được GitHub, thử lại sau nha!':`Đang là bản mới nhất v${current} rồi nha! ✨`,{force:true,raw:true,ms:4000});});
-  await listen('key',e=>{lastAct=Date.now();press(e.payload);});
-  await listen('click',e=>{lastAct=Date.now();press('Mouse',e.payload);});
-  await listen('cursor',e=>{mouse=e.payload;moveMouse(mouse);hitTest(mouse);lastAct=Date.now();});
+  await listen('key',e=>{lastAct=Date.now();press(e.payload);work();});
+  await listen('fishing-mode',e=>{fishing=e.payload;});
+  await listen('click',e=>{lastAct=lastTouch=Date.now();press('Mouse',e.payload);});
+  await listen('cursor',e=>{if(mouse)lastTouch=Date.now();mouse=e.payload;moveMouse(mouse);hitTest(mouse);lastAct=Date.now();});
 })();
 
 /* ---- settings card: name, how to be called, keyboard + collar colour (previewed live) ---- */
@@ -432,42 +509,37 @@ let moreDue=[],note=null;
 function remindNote(i){note=i;remindNow('custom');}
 /* reminders show as a big notice (not a chat bubble) that waits for an answer */
 const ALERT={
-  water:['💧','Uống nước thôi!'],stand:['🧘','Đứng dậy vận động!'],eyes:['👀','Cho mắt nghỉ xíu!'],custom:['📝','Nhắc nhở'],
-  soon:['🎒','Còn 5 phút tan làm!'],off:['🏃','Hết giờ làm rồi!'],
+  water:['water','Uống nước thôi!'],stand:['stand','Đứng dậy vận động!'],eyes:['eyes','Cho mắt nghỉ xíu!'],custom:['book','Nhắc nhở'],
+  soon:['clock','Còn 5 phút tan làm!'],off:['clock','Hết giờ làm rồi!'],
 };
 const $alert=document.getElementById('alert');let alertKey=null,lastAct=Date.now(),earned=false;
 /* what the "done" button says, and reminders KeyZoo can see were done by itself: away from keyboard and mouse long enough */
-const DONE_BTN={water:'Đã uống nước 💧',eyes:'Đã nghỉ mắt 👀',stand:'Đã vận động 🧘',custom:'Xong rồi ✓',soon:'Xủi thôi! 🏃',off:'Xủi thôi! 🏃'};
+const DONE_BTN={water:'Đã uống nước',eyes:'Đã nghỉ mắt',stand:'Đã vận động',custom:'Xong rồi',soon:'Xủi thôi!',off:'Xủi thôi!'};
 const AWAY={eyes:[20000,'Hoặc rời bàn phím và chuột 20 giây, tui tự biết.'],stand:[120000,'Hoặc đứng dậy rời máy 2 phút, tui tự biết.']};
-/* face held while a reminder is waiting */
-const STATE_FACE={water:'thirsty',eyes:'strain',stand:'stiff',custom:'surprised',soon:'happy',off:'happy'};
 function remindNow(k){
   const [icon,title]=ALERT[k],work=k==='soon'||k==='off';
-  document.getElementById('aicon').textContent=icon;document.getElementById('atitle').textContent=title;
+  document.getElementById('aicon').innerHTML=KZGlyph.icon(icon,Math.round(innerWidth*.12));document.getElementById('atitle').textContent=title;
   document.getElementById('amsg').textContent=k==='custom'?((note!=null?rem.more[note]?.text:rem.text)||'Tới giờ rồi nè!'):fill(pick(REMIND[k]));
   document.getElementById('adone').textContent=DONE_BTN[k];
   document.getElementById('ahint').textContent=AWAY[k]?AWAY[k][1]:'';earned=false;lastAct=Date.now();
   document.getElementById('asnooze').textContent=work?'Làm thêm chút 😢':"Nhắc lại sau 5'";
-  alertKey=null;setFace('surprised');exUntil=Infinity;
+  alertKey=k;
   if(soundKind!=='off')synth('chime',.6);
-  /* a moment of surprise, then the pet acts the reminder out until it is answered */
-  setTimeout(()=>{alertKey=k;els.svg.classList.add('st-'+k);setFace(STATE_FACE[k]);},700);
   $alert.hidden=false;$bubble.classList.remove('show');
   ignoring=false;win.setIgnoreCursorEvents(false).catch(()=>{});
 }
 const DONE={water:['revive',900,'Ực ực… sống lại rồi! 💧'],eyes:[null,0,'Mắt sáng trở lại rồi! ✨'],stand:['stretch',1000,'Rắc rắc… đã cái lưng! 🙆'],
   custom:[null,0,null],soon:[null,0,'Chuẩn bị xủi nè! 🎒'],off:['runaway',1800,'Về thôi về thôi! 🏃💨']};
 function closeAlert(done){
-  const k=alertKey||Object.keys(STATE_FACE).find(x=>els.svg.classList.contains('st-'+x));
-  $alert.hidden=true;alertKey=null;exUntil=0;
-  for(const x in STATE_FACE)els.svg.classList.remove('st-'+x);
+  const k=alertKey;
+  if(!k)return;
+  $alert.hidden=true;alertKey=null;
   if(!done&&k==='custom'&&note!=null)moreDue[note]=Date.now()+300000;
   else if(!done&&RKEYS.includes(k))due[k]=Date.now()+300000; // snooze 5 minutes
   note=null;
-  if(done){const [anim,ms,line]=DONE[k]||[];if(anim)playAnim(anim,ms);flash('love',1500);
+  if(done){const [anim,ms,line]=DONE[k]||[];if(anim)playAnim(anim,ms);
     say('pet',line||`Giỏi quá ${who()}! 💖`,{force:true,ms:2600});if(k==='water')effect('star',KMAP.Space);}
-  else if(k==='off'||k==='soon'){flash('cry',1500);say('pet','Tư bản lại thắng rồi… 😢',{force:true,ms:2500});}
-  else flash('sleepy',1200);
+  else if(k==='off'||k==='soon'){say('pet','Tư bản lại thắng rồi… 😢',{force:true,ms:2500});}
 }
 document.getElementById('adone').addEventListener('click',()=>upd?installUpdate():closeAlert(true));
 /* eyes / stand: being away long enough counts as done; the pet thanks the user when they come back */
@@ -483,7 +555,7 @@ let upd=null;
 function showUpdate(ver){
   if(!$alert.hidden){setTimeout(()=>showUpdate(ver),60000);return;} // after the current card
   upd=ver;
-  document.getElementById('aicon').textContent='🎁';document.getElementById('atitle').textContent=`Có bản mới v${ver}!`;
+  document.getElementById('aicon').innerHTML=KZGlyph.icon('upgrade',Math.round(innerWidth*.12));document.getElementById('atitle').textContent=`Có bản mới v${ver}!`;
   document.getElementById('amsg').textContent=`${cap(who())} ơi, KeyZoo có bản mới nè. Bấm cập nhật là ${self()} tự tải, tự cài rồi quay lại liền!`;
   document.getElementById('ahint').textContent='Đang làm dở gì thì cứ để sau cũng được.';
   document.getElementById('adone').textContent='Cập nhật ngay 🚀';document.getElementById('asnooze').textContent='Để sau';
@@ -523,4 +595,3 @@ setInterval(()=>{
   else if(n>=0){moreDue[n]=now+rem.more[n].every*60000;remindNote(n);}
 },15000);
 let wasAway=false;
-

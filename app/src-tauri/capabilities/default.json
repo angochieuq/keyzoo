@@ -3,12 +3,16 @@
   "identifier": "default",
   "windows": [
     "main",
-    "settings"
+    "settings",
+    "game",
+    "pond"
   ],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
     "core:window:allow-set-ignore-cursor-events",
-    "core:window:allow-set-focus"
+    "core:window:allow-set-focus",
+    "core:window:allow-minimize"
   ]
 }

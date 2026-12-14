@@ -1,5 +1,5 @@
-# Builds KeyZoo for Windows, macOS (Intel + Apple Silicon) and Linux when a tag like v1.6.0 is pushed,
-# and attaches the installers to a draft GitHub release with that tag.
+# Tag pushes create a draft with Windows and Linux installers.
+# Build and sign macOS on the local Mac. Attach its DMG before publishing.
 name: Release
 on:
   push:
@@ -14,8 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
-            args: --target universal-apple-darwin --bundles app,dmg
           - platform: ubuntu-22.04
             args: --bundles deb,appimage
           - platform: windows-latest
@@ -35,8 +33,6 @@ jobs:
           node-version: 20
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@v2
         with:
@@ -49,14 +45,6 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # macOS: Developer ID signature + notarization, so permissions survive updates and Gatekeeper does not block
-          # the first open. Without these secrets the app falls back to the ad-hoc "-" identity in tauri.conf.json.
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           projectPath: app
           tagName: ${{ github.ref_name }}
@@ -64,7 +52,7 @@ jobs:
           releaseDraft: true
           args: ${{ matrix.args }}
 
-  # friendly download names for people who do not know the file types (Windows-KeyZoo-…, MacOS-KeyZoo-…, Linux-KeyZoo-…);
+  # friendly download names for people who do not know the file types (Windows-KeyZoo-…, Linux-KeyZoo-…);
   # the portable Windows exe is uploaded by hand as Windows-KeyZoo-ChayLuon-v<version>.exe
   rename:
     needs: build
@@ -80,10 +68,8 @@ jobs:
           gh api "repos/$REPO/releases" --jq ".[] | select(.tag_name==\"$TAG\") | .assets[] | \"\(.id) \(.name)\"" | while read -r id name; do
             case "$name" in
               *_x64-setup.exe)  new="Windows-KeyZoo-CaiDat-v$V.exe" ;;
-              *_universal.dmg)  new="MacOS-KeyZoo-v$V.dmg" ;;
               *_amd64.deb)      new="Linux-KeyZoo-Ubuntu-Debian-v$V.deb" ;;
               *_amd64.AppImage) new="Linux-KeyZoo-v$V.AppImage" ;;
-              *.app.tar.gz)     gh api -X DELETE "repos/$REPO/releases/assets/$id"; continue ;;
               *)                continue ;;
             esac
             gh api -X PATCH "repos/$REPO/releases/assets/$id" -f name="$new" > /dev/null

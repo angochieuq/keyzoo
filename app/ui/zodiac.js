@@ -298,36 +298,15 @@ const A=[
   pattern:(a,d)=>d.E(120,150,64,20,a.fur2,false)+[[150,100],[160,114],[86,104],[104,90],[138,88]].map(([x,y])=>d.C(x,y,3.5,shade(a.fur,-.15),false)).join(''),
   /* eye bumps sit on top of the head (in front of its outline); the eyes are drawn inside them */
   front:(a,d)=>both(d.C(84,74,21,a.fur)+`<ellipse cx="84" cy="74" rx="15" ry="15" fill="#fff"/>`)+d.C(112,120,1.8,a.line,false)+d.C(128,120,1.8,a.line,false)},
- {id:'thantai',chi:'Thần tài',name:'Mèo thần tài',fur:'#f6c445',fur2:'#ffe08a',line:'#8f5a0c',accent:'#e8463a',head:[108,66,54],eyeY:106,mouthY:134,blush:[124,48],iris:'#6a4a10',oneArm:'R',shades:true,bib:true,
-  speed:.4,
-  how:'Một tay gồng, một tay gõ',howLong:'Tay trái gồng cơ bắp to đùng hút tài lộc, tay phải gõ phím. Đeo kính đen chất chơi, yếm đỏ chuông vàng. Gặp Enter thì hiện ngôi sao.',
-  pick:k=>[['R',0]],fx:k=>k.code==='Enter'?['star']:[],
-  note:'Mèo thần tài vàng ánh kim, tai đỏ, kính đen, yếm đỏ chuông vàng, tay trái gồng cơ bắp (theo ảnh mẫu troll).',
-  tail:(a,d)=>d.T('M166 200 C200 206 222 186 214 160',a.fur,10)+d.P('M206 164 C210 150 222 150 222 162Z','#e03a2e'),
-  ears:(a,d)=>both(d.P('M62 88 L64 32 L108 58 Z',a.fur)+d.P('M71 76 L72 46 L96 60Z','#e03a2e',false)+S('M70 64 L80 60',shade('#e03a2e',.3),1.6)),
-  /* metallic shine on the head */
-  pattern:(a,d)=>`<ellipse cx="88" cy="70" rx="22" ry="10" fill="#fff" opacity=".45" transform="rotate(-24 88 70)"/><circle cx="110" cy="62" r="3" fill="#fff" opacity=".7"/>`+
-    S('M118 54 L118 64 M110 56 L112 64 M126 56 L124 64',shade(a.fur,-.22),2.2),
-  /* the flexing arm, shaped like 💪: upper arm out to the side with a round bicep on top, elbow low, forearm rising
-     and narrowing to the wrist, a fist with knuckles. Every part is drawn twice, outline first and fill on top, so the
-     parts merge into one arm. Gold gradient, muscle lines, white shine; pumps a little (class "beckon") */
-  detail:(a,d)=>{const dk=shade(a.fur,-.32),g='url(#ttGold)',el=(cx,cy,rx,ry)=>`M${cx-rx} ${cy} a${rx} ${ry} 0 1 0 ${2*rx} 0 a${rx} ${ry} 0 1 0 ${-2*rx} 0Z`;
-    const tb=p=>tube(p).fill,parts=[
-      el(96,186,19,19),                                                           // shoulder, rounded into the body
-      tb([[92,186,38],[70,184,38],[48,182,36],[30,180,34]]),                       // upper arm
-      el(60,160,27,19),                                                           // bicep
-      el(30,180,18,18),                                                           // elbow
-      tb([[30,182,34],[27,160,34],[25,138,31],[25,116,25],[26,98,21]]),            // forearm
-      `M8 62 Q8 50 20 50 L32 50 Q46 50 46 62 L46 84 Q46 96 34 96 L20 96 Q8 96 8 84Z`, // fist
-      el(13,53,6.5,6.5),el(23,49,7,7),el(33,49,7,7),el(42,54,6.5,6.5),            // knuckles
-      el(47,76,7,10)];                                                            // thumb
-    return `<defs><linearGradient id="ttGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".45" stop-color="${a.fur}"/><stop offset="1" stop-color="#cf8f16"/></linearGradient></defs><g class="beckon">`+
-      parts.map(p=>`<path d="${p}" fill="${a.fur}" stroke="${a.line}" stroke-width="6" stroke-linejoin="round"/>`).join('')+
-      parts.map(p=>`<path d="${p}" fill="${g}"/>`).join('')+
-      S('M36 158 Q58 142 84 156',dk,2.4)+S('M40 172 Q62 180 86 174',dk,2)+S('M22 150 Q30 132 26 112',dk,2)+S('M16 98 L36 98',dk,2.2)+
-      S('M18 60 L18 72 M28 57 L28 72 M37 59 L37 72',dk,1.8)+S('M44 150 Q58 140 72 146','#fff',3.4)+S('M17 164 Q15 146 18 126','#fff',2.6)+
-      `<path d="M14 66 q6 -5 14 -4" ${st('#fff',2)} opacity=".8"/></g>`;},
-  front:(a,d)=>d.E(120,128,24,15,a.fur2,false)+d.P('M115 119 Q120 116 125 119 L120 125Z','#e03a2e')+both(S('M98 126 L72 120 M98 132 L70 136',a.line,1.8))}, /* ---- trending pets (v1.9.0) ---- */
+ {id:'rua',chi:'Rùa',name:'Rùa',fur:'#6dd99a',fur2:'#fff1af',line:'#214f48',accent:'#23948b',head:[108,68,51],eyeY:105,eyeDX:32,mouthY:132,blush:[121,49],iris:'#693827',
+  speed:.46,
+  how:'Chậm mà chắc',howLong:'Rùa mang cả ngôi nhà trên lưng. Hai chân trước gõ phím, mầm cây lắc lư mỗi khi nhấn Enter.',
+  fx:k=>k.code==='Enter'?['star']:[],
+  note:'Rùa ngọc, bụng kem, mai lục và mầm lá.',
+  tail:(a,d)=>d.E(121,166,84,53,'#256f58')+d.E(120,166,77,49,'#459c69'),
+  ears:(a,d)=>S('M121 64 Q117 50 124 38',a.line,3.5)+d.P('M122 48 Q99 51 96 29 Q117 26 122 48Z','#7fd137')+d.P('M123 43 Q123 22 147 26 Q146 45 123 43Z','#47bd6b'),
+  pattern:(a,d)=>d.E(120,158,73,30,a.fur2,false)+both(d.C(79,89,4,'#3ba673',false)+d.C(92,79,3,'#3ba673',false)),
+  front:(a,d)=>both(d.C(114,117,1.5,a.line,false))},
  {id:'raica',chi:'Rái cá',name:'Rái cá',fluff:true,fur:'#9a6640',fur2:'#f1dcc0',line:'#4a2a14',accent:'#4fb0d8',head:[104,66,54],eyeY:100,eyeDX:28,mouthY:138,blush:[124,48],iris:'#a8651c',
   speed:.5,
   how:'Gõ lách cách bằng tay nhỏ',howLong:'Hai tay nhỏ gõ lách cách, bụng kem tròn ủm. Gặp Enter thì hiện ngôi sao.',
@@ -491,8 +470,7 @@ const XTRA={
    body2:(a,d)=>`<path d="M100 176 Q120 168 140 176 Q132 186 120 186 Q108 186 100 176Z" fill="#ffe48a" opacity=".55"/>`+both(S('M60 196 q6 -4 12 -2 M58 206 q6 -4 12 -2',shade(a.fur,.25),1.6))},
  ech:{armMarks:{c:'#5aa84a',w:5,dash:'.1 10',off:-4,round:true},more:(a,d)=>S('M96 132 Q120 146 144 132',shade(a.fur,-.3),1.6)+both(`<ellipse cx="78" cy="66" rx="4" ry="2.4" fill="#fff" opacity=".6"/>`),
    body2:(a,d)=>[[80,178],[160,176],[92,190],[150,190]].map(([x,y])=>d.C(x,y,4,shade(a.fur,-.15),false)).join('')},
- thantai:{more:(a,d)=>`<ellipse cx="117.5" cy="119.5" rx="2.2" ry="1" fill="#fff" opacity=".8"/>`,
-   body2:(a,d)=>d.C(152,190,7,'#f2c14e')+`<rect x="149.8" y="187.8" width="4.4" height="4.4" fill="${shade('#f2c14e',-.45)}"/>`},
+ rua:{chest:true,chestColor:'#ffe092',body2:(a,d)=>both(S('M84 177 l10 14 -10 16',shade(a.fur,-.32),2.4))},
  raica:{tuft:true,chest:true,more:(a,d)=>both(S('M82 132 l-10 -2',a.line,1.2))+S('M114 142 q6 3 12 0',a.line,1.6)},
  hama:{more:(a,d)=>`<path d="M152 62 q4 6 0 8 q-4 -2 0 -8Z" fill="#bfe6ff" stroke="#7cc6ff" stroke-width="1.2"/>`},
  gautrucdo:{tuft:true,more:(a,d)=>both(d.C(106,136,1.3,a.line,false)+d.C(102,132,1.3,a.line,false))},
@@ -767,7 +745,7 @@ function art(a,ex,opt={}){
 function fitTags(root){
   for(const t of root.querySelectorAll('text.tag')){
     const r=t.previousElementSibling,max=r.getBBox().width-8,len=t.getComputedTextLength();
-    if(len<=max)continue;
+    if(max<=0||len<=max)continue;
     const fs=+t.getAttribute('font-size')*max/len;
     t.setAttribute('font-size',fs.toFixed(2));t.setAttribute('y',(+r.getAttribute('y')+6.5+fs*.36).toFixed(1));
   }

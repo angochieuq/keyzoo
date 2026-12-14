@@ -1,0 +1,60 @@
+.boxEntry{width:100%;display:flex;align-items:center;gap:9px;padding:5px 14px 5px 4px;border-radius:16px;border:0;color:#fff9e9;margin-top:12px;box-shadow:0 3px #281e492e;background:radial-gradient(ellipse at 11% 63%,#7164ad,transparent 49%),#373160}
+.boxEntry .pack{width:70px;height:70px;rotate:-9deg;transition:rotate .25s}
+.boxEntry:hover .pack{rotate:5deg}
+.boxEntry b{font-size:18px;display:block}.boxEntry small{font-size:12px;color:#e5dffb}
+.boxEntry strong{margin-left:auto;font-size:13px;border-radius:24px;padding:9px 13px;color:#3b2544;background:#ffda7c}
+@media(max-width:395px){.boxEntry{gap:4px;padding-right:8px}.boxEntry .pack{width:52px;height:56px}.boxEntry strong{font-size:11px;padding:7px}.boxEntry small{font-size:11px}}
+#field:has(.blind) .roundSky{display:none}
+#stage.blind{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;align-items:center;padding:clamp(10px,3cqh,32px) 4% 2.5%;text-align:center;background:radial-gradient(ellipse at 50% 37%,#6965c8,transparent 53%),linear-gradient(165deg,#282055,#3e3373 63%,#27264d);color:#fff9e5;isolation:isolate}
+.blind [hidden]{display:none!important}
+.boxSky{position:absolute;inset:0;z-index:-1;opacity:.63;background:radial-gradient(circle,#ffe793 0 1.6px,transparent 2px) 6px 13px/83px 105px,radial-gradient(circle,#e2fffa 0 1px,transparent 1.7px) 10px 12px/49px 55px;mask-image:linear-gradient(transparent,black 18% 45%,transparent 76%)}
+.boxBanner{z-index:1;pointer-events:none}
+.boxBanner small{display:block;letter-spacing:.16em;font-size:clamp(10px,2.7cqh,13px);font-weight:750;color:#c2f7ec}
+.boxBanner h2{margin:2px 0;font-size:clamp(20px,6.1cqh,31px);line-height:1.24;text-shadow:0 3px 0 #29204a;letter-spacing:-.02em}
+.boxScene{height:100%;position:relative;display:grid;place-items:center;min-height:0;isolation:isolate;container-type:size}
+.boxScene:before{content:"";position:absolute;width:56%;height:11%;bottom:6%;background:radial-gradient(ellipse closest-side,#1a123a96,transparent);z-index:-1}
+.boxScene .unseal,.treasure{position:absolute;padding:0;border:0;background:none;width:min(97cqh,76cqw);height:min(97cqh,76cqw);filter:drop-shadow(0 6px 2px #251a4754);animation:bobPrize 3s ease-in-out infinite}
+.unseal .pack{display:block;width:100%;height:100%;overflow:visible}
+.blind .unseal:disabled{opacity:1}
+.boxScene .unseal:hover:not(:disabled){rotate:4deg}
+.sunburst{position:absolute;z-index:-2;width:min(145cqh,115cqw);aspect-ratio:1;border-radius:50%;mask-image:radial-gradient(black 0%,transparent 70%);background:repeating-conic-gradient(#d8f8fe4f 0deg 10deg,transparent 10deg 25deg);animation:swirl 35s linear infinite}
+.boxActions{position:relative;z-index:2}
+.boxBtns{display:flex;justify-content:center;gap:10px;padding:3px 0}
+.blind .boxBtns button{font-weight:800;padding:clamp(7px,2.3cqh,13px) 23px;font-size:clamp(14px,4cqh,18px);border-radius:32px;border:0;box-shadow:0 4px #bb6652,inset 0 2px #fff6c5;color:#432646;background:#ffcf67;text-align:center}
+.blind .boxBtns .putOn{background:#a3f5dc;box-shadow:0 4px #327e89,inset 0 2px #f1fff9}
+.blind .boxBtns button:disabled{opacity:.75}
+.boxBtns button:hover:not(:disabled){filter:brightness(1.12)}
+.odds,.collection small{display:block;font-size:clamp(11px,2.88cqh,13px);line-height:1.5;color:#e9e6fd}
+.odds{margin:8px 0 clamp(7px,2.5cqh,19px)}
+.collection{padding:clamp(6px,2.5cqh,14px) 10px 8px;border-radius:18px;background:#1516326b}
+.shelf{display:flex;gap:6px;align-items:center;justify-content:center;margin-bottom:5px}
+.shelf button{display:grid;place-items:center;background:#fff9dc;border:2px solid #9286c5;min-width:0;flex:0 1 min(14cqh,16%);aspect-ratio:1;border-radius:13px;padding:0}
+.shelf canvas{width:100%;min-width:0;display:block}
+.shelf button:disabled{opacity:1;background:#ffffff10;border-color:#ffffff23}
+.shelf button:disabled canvas{filter:brightness(.08);opacity:.52}
+.shelf .hiddenGem,.shelf .hiddenGem:disabled{color:#ffda83;background:#493357;border-color:#ffda83;font-size:clamp(15px,5cqh,26px);text-align:center;font-weight:900}
+.shelf button:not(:disabled):hover{transform:translateY(-4px)}
+.shelf button[aria-pressed=true]{outline:2px solid #ffc056;outline-offset:1px}
+.blind[data-step=opening] .unseal{animation:boxShake 1.85s both}
+.blind[data-step=opening] .lid{transform-origin:50% 43%;animation:boxLift .68s 1.17s both}
+.blind[data-step=opening] .sunburst{animation:boxFlash .68s 1.17s both}
+#stage.blind.secret{background:radial-gradient(ellipse at 50% 38%,#ffc767,#974563 43%,transparent 72%),linear-gradient(170deg,#352344,#241c50)}
+.secret .boxBanner small{color:#ffdf89;letter-spacing:.28em}.secret .sunburst{background:repeating-conic-gradient(#fff4a1ab 0deg 6deg,transparent 6deg 16deg);animation-duration:14s}
+.secret .treasure{filter:drop-shadow(0 0 8px #ffea92) drop-shadow(0 8px 14px #ffd25c)}
+@keyframes bobPrize{50%{transform:translateY(-3%) rotate(2deg)}}
+@keyframes swirl{to{transform:rotate(1turn)}}
+@keyframes boxShake{0%{transform:scale(1)}16%{transform:scale(.91) rotate(-7deg)}28%,46%,56%{transform:rotate(8deg)}38%,52%,61%{transform:rotate(-8deg)}66%{transform:scale(1.07,.84)}75%{transform:translateY(-7%) scale(.92,1.15)}90%{opacity:1}100%{opacity:0;transform:translateY(45%) scale(.55)}}
+@keyframes boxLift{0%{transform:translateY(0)}100%{transform:translate(20%,-118%) rotate(38deg)}}
+@keyframes boxFlash{0%{transform:scale(.8)}100%{transform:scale(2.9);filter:brightness(3.5)}}
+@media(prefers-reduced-motion:reduce){.blind *{animation:none!important}}
+
+#stage.blind.secret{background:radial-gradient(ellipse at 55% 37%,#126f96,#24316c 39%,transparent 68%),linear-gradient(156deg,#0a1638,#2e1749)}
+.secret .sunburst{background:repeating-conic-gradient(#b6ffed66 0deg 2deg,transparent 2deg 11deg);animation-duration:26s}
+.secret .boxSky{opacity:1;mask-image:linear-gradient(#0001,#000 19% 62%,transparent 85%)}
+.secret .boxBanner small{color:#ffe498;font-weight:900;text-shadow:0 0 10px #ffae47}
+.secret .boxBanner small:before,.secret .boxBanner small:after{content:"";display:inline-block;width:41px;height:1px;margin:0 12px 4px;background:linear-gradient(90deg,transparent,#ffd47b)}
+.secret .boxBanner small:after{transform:scaleX(-1)}
+.secret .treasure{filter:drop-shadow(0 0 5px #7beffa73) drop-shadow(0 9px 12px #070f4294)}
+.secret .shelf .hiddenGem{background:#102053;border-color:#ffd664}
+.secret .boxScene:after{content:"";position:absolute;width:min(112cqh,89cqw);aspect-ratio:1;border-radius:50%;border:1px dashed #fce89c70;pointer-events:none;animation:swirl 33s linear infinite;mask-image:radial-gradient(ellipse 73% 50% at 50% 50%,black 89%,transparent 100%)}
+@media(prefers-reduced-motion:reduce){.secret .boxScene:after{animation:none}}

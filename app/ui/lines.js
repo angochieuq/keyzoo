@@ -4,7 +4,7 @@
 /* tiếng kêu riêng của từng con */
 const SOUND={ty:'Chít chíttttt~',suu:'Nghé ọọọọ~',dan:'Grừuuuuu~',mao:'Meowwwwww~',thin:'Gràoooooo~',ty2:'Xìiiiiiii~',
   ngo:'Hí híiiiii~',mui:'Be beeeeee~',than:'Uki ukiiii~',dau:'Ò ó oooooo~',tuat:'Gâu gâuuuuu~',hoi:'Ụt ịttttttt~',
-  panda:'Ưm ưmmmmm~',capy:'Chilllll~',tho:'Hí hí, nhảy nhảy~',cao:'Ring ding ding~',canhcut:'Lạch bạch lạch bạch~',ech:'Ộp ộp ộppp~',thantai:'Gồng lên nàoooo~ tiền về!',
+  panda:'Ưm ưmmmmm~',capy:'Chilllll~',tho:'Hí hí, nhảy nhảy~',cao:'Ring ding ding~',canhcut:'Lạch bạch lạch bạch~',ech:'Ộp ộp ộppp~',rua:'Lộp cộp, tới rồi đây~',
   raica:'Ríu ríu ríuuu~',hama:'Ụmmm… cắn nè!',voi:'Pẹt pẹtttt~ (thổi kèn)',gautrucdo:'Giơ tay lên dọa nè!',luoi:'Từ… từ… thôi…~',aq:'Ờ. Thì sao?',vit:'Quạc quạc quạccc~',tuanloc:'Leng keng leng kenggg~',gian:'Sột soạt sột soạttt~',thanlan:'Chặc chặc chặccc~'};
 
 /* câu riêng theo tính cách từng con (nói ngẫu nhiên lúc đang gõ) */
@@ -45,8 +45,8 @@ const OWN={
        'Trượt bụng một cái là tới giờ về!','Ở đây nóng quá, bật lạnh thêm đi!','Tui không bay được nhưng gõ được!'],
   ech:['Ộp ộp! Bắt được con bug rồi!','Ngồi đáy giếng mà gõ phím nè!','Trời mưa là tui vui nhất!',
        'Nhảy qua deadline một phát!','Tui ăn bug thay cơm đó!','Ộp… làm xong việc chưa mà ngồi đây?'],
-  thantai:['Tay to vầy là để bê tiền đó!','Gym xong rồi, giờ lụm tiền thôi!','Ai trả lương trễ, tui cho ăn một cú!',
-       'Đeo kính đen vì tương lai quá sáng!','Chốt đơn mạnh tay như cơ tay tui nè!','Gồng một cái tiền về, gồng cái nữa tiền ở lại!'],
+  rua:['Lúc nào tui cũng mang nhà đi làm.','Nhấn nhẹ thôi, mầm cây của tui đang ngủ.','Có ai thấy lá rau của tui không?',
+       'Đi chậm nhưng chưa từng lạc đường nha.','Mưa thì mình trú dưới mai tui.','Nước ấm vừa rồi, đi bơi thôi!'],
   raica:['Hòn đá này là của tui, đừng đụng!','Tui nắm tay bạn cho khỏi trôi deadline nè!','Gõ xong rồi đi bơi nha!',
        'Rái cá chăm chỉ nhất văn phòng là tui!','Tui ôm đá, bạn ôm việc!','Nước đâu? Tui khát rồi đó!'],
   hama:['Đừng chọc tui, tui cắn đó!','Tui nhỏ mà có võ nha!','Tính tui thất thường, giống deadline vậy!',
@@ -105,7 +105,7 @@ const WHIP=['Á! Đánh tui chi vậy?!','Ớ ớ… tui gõ nhanh liền nè!',
   'Đau! Mà thôi, tui làm tiếp…','Quất nữa là tui nghỉ việc luôn á!','Tư bản bóc lột thú cưng!','Ớ! Tui có làm gì đâu mà!'];
 
 /* one very sassy line per animal, recorded in three voices (sounds/voice/<id>-<voice>-s.mp3); setting "Giọng của thú cưng" */
-const SASS={ty:'Nhìn gì? Phô mai của tui, đừng có mơ!',suu:'Cày thì tui cày, còn sếp thì ngồi chơi ha!',dan:'Gầm một cái là im hết, khỏi nói nhiều!',mao:'Tui dễ thương chứ không có dễ dãi nha!',thin:'Rồng đây, không rảnh tiếp chuyện tào lao!',ty2:'Lưỡi tui chẻ đôi chứ tui không hai mặt như ai kia!',ngo:'Chạy deadline thì chạy, đừng có cưỡi lên đầu tui!',mui:'Be cái gì mà be, làm việc đi!',than:'Khỉ thiệt chứ, việc gì cũng tới tay tui!',dau:'Gáy sớm vậy đó, ai ngủ nướng thì ráng chịu!',tuat:'Tui sủa là có lý do, đừng có chọc!',hoi:'Mập thì sao? Mập cũng có giá nha!',panda:'Mắt thâm là do thức vì deadline của mấy người đó!',capy:'Tui chill chứ không có ngu nha!',tho:'Nhỏ mà có võ, đừng thấy hiền mà ăn hiếp!',cao:'Khôn như tui thì ai lừa cho nổi!',canhcut:'Lạnh lùng là phong cách, không phải chảnh!',ech:'Ngồi đáy giếng còn hơn ngồi nghe mấy người nói!',thantai:'Tiền thì tui hút, việc thì mấy người làm!',raica:'Đụng vô hòn đá của tui là tui cắn đó!',hama:'Miệng tui to nhưng tui không nhiều chuyện như ai kia!',voi:'Tui nhớ dai lắm, liệu hồn đó!',gautrucdo:'Giơ tay lên! Tui dữ lắm đó nha!',luoi:'Chậm mà chắc, còn hơn nhanh mà ẩu như ai kia!',aq:'Tác giả đây. Chê thì tự đi mà code!',vit:'Quạc cái gì, tui nói đúng chứ bộ!',tuanloc:'Mũi đỏ là do tức mấy người đó!',gian:'Dép còn không sợ, sợ gì mấy người!',thanlan:'Tặc lưỡi là tui đang chê đó, hiểu chưa!'};
+const SASS={ty:'Nhìn gì? Phô mai của tui, đừng có mơ!',suu:'Cày thì tui cày, còn sếp thì ngồi chơi ha!',dan:'Gầm một cái là im hết, khỏi nói nhiều!',mao:'Tui dễ thương chứ không có dễ dãi nha!',thin:'Rồng đây, không rảnh tiếp chuyện tào lao!',ty2:'Lưỡi tui chẻ đôi chứ tui không hai mặt như ai kia!',ngo:'Chạy deadline thì chạy, đừng có cưỡi lên đầu tui!',mui:'Be cái gì mà be, làm việc đi!',than:'Khỉ thiệt chứ, việc gì cũng tới tay tui!',dau:'Gáy sớm vậy đó, ai ngủ nướng thì ráng chịu!',tuat:'Tui sủa là có lý do, đừng có chọc!',hoi:'Mập thì sao? Mập cũng có giá nha!',panda:'Mắt thâm là do thức vì deadline của mấy người đó!',capy:'Tui chill chứ không có ngu nha!',tho:'Nhỏ mà có võ, đừng thấy hiền mà ăn hiếp!',cao:'Khôn như tui thì ai lừa cho nổi!',canhcut:'Lạnh lùng là phong cách, không phải chảnh!',ech:'Ngồi đáy giếng còn hơn ngồi nghe mấy người nói!',rua:'Tui chậm mà vẫn theo kịp tốc độ gõ này nha!',raica:'Đụng vô hòn đá của tui là tui cắn đó!',hama:'Miệng tui to nhưng tui không nhiều chuyện như ai kia!',voi:'Tui nhớ dai lắm, liệu hồn đó!',gautrucdo:'Giơ tay lên! Tui dữ lắm đó nha!',luoi:'Chậm mà chắc, còn hơn nhanh mà ẩu như ai kia!',aq:'Tác giả đây. Chê thì tự đi mà code!',vit:'Quạc cái gì, tui nói đúng chứ bộ!',tuanloc:'Mũi đỏ là do tức mấy người đó!',gian:'Dép còn không sợ, sợ gì mấy người!',thanlan:'Tặc lưỡi là tui đang chê đó, hiểu chưa!'};
 /* AQ is the author, not a pet: he has his own lines for every moment (main.js swaps them in by category).
    Sharp tongue, zero patience, full of himself. {ai} = how the user is called. */
 const AQ_SAY={

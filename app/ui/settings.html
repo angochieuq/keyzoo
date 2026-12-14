@@ -10,6 +10,10 @@ aside{background:linear-gradient(#dff2ff,#eef9ff);border-right:2px solid #f0e2d6
 aside h1{margin:0;font-size:20px;font-weight:800}
 #pv{width:100%;margin-top:auto}
 #pv svg{width:100%;height:auto;display:block;overflow:visible}
+#pv.que3d svg{display:none}
+#pv.que3d canvas{width:100%;display:block;aspect-ratio:300/272}
+.look,.look div{display:flex;align-items:center;justify-content:space-between;gap:4px}.look div{background:#e1f2ea;border-radius:12px;padding:4px}
+.look button{border:0;background:transparent;border-radius:9px;padding:6px 15px;font-weight:800}.look button[aria-pressed=true]{background:#165956;color:white;border:none}
 #pvname{font-weight:800;font-size:16px}
 #pvhow{font-size:12.5px;color:#6b6070;text-align:center;min-height:54px}
 aside .ver{margin-top:auto;font-size:12px;color:#6b6070;display:grid;gap:6px;justify-items:center}
@@ -34,6 +38,10 @@ button:hover{border-color:#f2a356}
 .sw [aria-pressed="true"]{outline:2px solid #3a2b33;outline-offset:1px}
 .pk{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:7px}
 .pk button{display:grid;justify-items:center;gap:1px;padding:4px 3px 6px;border-radius:14px;font-size:12px;font-weight:600;line-height:1.15}
+.pk img{display:none}
+.zoo .pk svg{display:none}
+.zoo .pk img{display:block;width:100%;height:72px;object-fit:contain;pointer-events:none;transition:transform .16s}
+.zoo .pk button:hover img{transform:translateY(-2px) scale(1.07)}
 .pk svg{width:100%;height:auto;display:block;pointer-events:none}
 input[type=text],input[type=time],select{font:inherit;color:inherit;padding:6px 10px;border:2px solid #d9d2dc;border-radius:10px;background:#fff;outline:none;min-width:0}
 input:focus,select:focus{border-color:#f2a356}
@@ -50,58 +58,142 @@ input:focus,select:focus{border-color:#f2a356}
 .try{color:#f08a24;border-color:#f2a356;padding:3px 11px}
 .note{font-size:12.5px;color:#8a5a14;background:#fff4dd;border-radius:10px;padding:6px 10px;margin-top:8px}
 .ok{background:#f2a356;border-color:#f2a356;color:#fff;font-weight:700}
-</style></head><body>
+</style><link rel="stylesheet" href="que/closet.css"></head><body>
 <aside>
-  <h1>KeyZoo 🐾</h1>
-  <div id="pv"></div>
-  <div id="pvname"></div>
-  <div id="pvhow"></div>
-  <div class="ver"><span id="ver"></span><button type="button" id="upd">Kiểm tra cập nhật</button></div>
+  <div class="brand"><h1><i data-glyph="paw" data-px="28"></i> KeyZoo</h1>
+    <div class="look" role="group" aria-label="Kiểu hiển thị"><button data-look="2">2D</button><button data-look="3">3D</button></div>
+  </div>
+  <div class="studio">
+    <div class="stage">
+      <svg class="land" viewBox="0 0 300 285" aria-hidden="true">
+        <circle cx="150" cy="139" r="119" fill="#fff1ce"/>
+        <g fill="#fffcf0"><path d="M8 89q-3-12 14-13c-2-23 33-26 36-3q21-2 22 16Z"/><path d="M222 115q-3-12 14-13c-2-23 33-26 36-3q21-2 22 16Z"/></g>
+        <g fill="#ffbe4b" stroke="#bb7937" stroke-width="1.2"><path d="M57 103q1 11 11 13-9 1-11 11-1-10-11-11 9-2 11-13M238 58q1 12 11 13-9 2-11 12-2-10-12-12 11-1 12-13"/></g>
+        <path fill="#9fcead" d="M-8 188Q44 153 102 190Q183 218 237 174Q278 149 308 167V281H-8Z"/>
+        <path fill="#79bb98" d="M-9 197Q37 175 127 202T307 194V282H-9Z"/>
+        <g fill="#368b71"><path d="M22 196Q15 154 2 137Q24 142 29 176Q34 149 48 144Q46 171 38 196ZM259 190Q266 159 246 144Q269 142 274 176Q273 140 292 129Q295 166 282 195Z"/></g>
+        <ellipse cx="150" cy="239" rx="152" ry="39" fill="#caead6"/>
+      </svg>
+      <div id="pv"></div>
+    </div>
+    <div id="orbit" hidden>
+      <button id="turnLeft" aria-label="Xoay trái" title="Xoay trái">‹</button>
+      <input id="yaw" type="range" min="-36" max="36" step="1" aria-label="Góc xoay pet 3D">
+      <button id="turnRight" aria-label="Xoay phải" title="Xoay phải">›</button>
+      <button id="centerView" title="Về chính giữa" aria-label="Về chính giữa">0°</button>
+    </div>
+    <div id="pvname"></div>
+    <button id="pvhow" data-panel="profile" title="Đổi tên, giới tính và tính cách"></button>
+    <button id="tryKeys"><i data-glyph="keyboard" data-px="21"></i> Gõ thử</button>
+  </div>
+  <div class="ver"><span><span id="ver"></span><button id="tourV3" type="button">Hướng dẫn</button></span><button type="button" id="upd">Kiểm tra cập nhật</button></div>
 </aside>
-<main>
-  <section><h2>Chọn con vật</h2>
+<div class="workspace">
+  <nav aria-label="Cài đặt">
+    <button data-panel="pets"><i data-glyph="portrait"></i>Chọn pet</button>
+    <button data-panel="style"><i data-glyph="dress"></i>Tạo hình</button>
+    <button data-panel="profile"><i data-glyph="book"></i>Hồ sơ</button>
+    <button data-panel="buddy"><i data-glyph="bond"></i>Đồng hành</button>
+    <button data-panel="prefs"><i data-glyph="sliders"></i>Tùy chọn</button>
+  </nav>
+  <main id="scroll">
+    <section data-pane="buddy" id="buddy" hidden>
+      <div class="activities" role="group" aria-label="Hoạt động của pet">
+        <button data-activity="companion"><i data-glyph="bond"></i>Đồng hành</button>
+        <button data-activity="manual"><i data-glyph="fish"></i>Tự câu</button>
+        <button data-activity="auto"><i data-glyph="clock"></i>Auto câu cá</button>
+      </div>
+      <div class="modeLine"><span id="activityNote"></span><button id="background" hidden>Về bàn phím</button></div>
+      <div class="bondCard">
+        <div class="buddyHeadline"><b id="petTitle"></b><button id="pat"><i data-glyph="bond"></i> Chơi cùng</button></div>
+        <div class="bondLabels"><span id="bondPoints"></span><b id="nextGift"></b></div>
+        <progress id="bondMeter" aria-label="Tiến độ lên cấp"></progress>
+        <small>+1 thân thiết mỗi 10 phím hoặc 1 phút hoạt động. Chơi với pet được +3, tối đa một lần mỗi 5 giây.</small>
+      </div>
+      <div class="buddyStats">
+        <div><i data-glyph="keyboard"></i><b id="dailyKeys"></b><small>Phím hôm nay</small></div>
+        <div><i data-glyph="clock"></i><b id="dailyTime"></b><small>Thời gian hôm nay</small></div>
+        <div><i data-glyph="streak"></i><b id="dailyStreak"></b><small>Chuỗi ngày</small></div>
+      </div>
+      <div class="buddyHeadline"><h2>Nhiệm vụ hôm nay</h2><button id="wallet" title="Mở trứng và mini game"></button></div>
+      <div id="missions"></div>
+      <small class="fine">Quà tự vào túi khi hoàn thành. Nhiệm vụ dùng chung cho mọi pet và làm mới lúc 0 giờ.</small>
+      <div class="buddyHeadline"><h2>Quà thân thiết</h2><span id="owned"></span></div>
+      <div id="gifts"></div>
+      <div id="buddyTotals"></div>
+      <small class="fine">Thời gian hoạt động tạm dừng khi bạn không dùng bàn phím hoặc chuột trong một phút. KeyZoo chỉ lưu số đếm trên máy.</small>
+    </section>
+    <section data-pane="style" class="closet">
+      <div class="headline"><h2>Biểu cảm</h2><span id="moodValue"></span></div>
+      <div id="moods" class="rack" role="group" aria-label="Biểu cảm"></div>
+      <div class="headline"><h2>Phụ kiện</h2><span id="pieceValue"></span></div>
+      <div id="slots" role="group" aria-label="Vị trí phụ kiện"></div>
+      <div id="pieces" class="rack" role="group" aria-label="Phụ kiện"></div>
+      <div id="styleNotice" role="alert" hidden>Chưa lưu được tạo hình. Hãy thử lại.</div>
+    </section>
+    <section data-pane="pets" hidden><h2>Chọn thú cưng</h2>
     <div class="lb">12 con giáp</div><div class="pk" id="pk1"></div>
-    <div class="lb">Bạn mới</div><div class="pk" id="pk2"></div></section>
-  <section><h2>Làm quen</h2>
+    <div class="lb">Bạn mới</div><div class="pk" id="pk2"></div>
+  </section>
+  <section data-pane="profile" hidden>
+    <h2>Cá tính</h2>
+    <div class="lb">Giới tính</div><div class="chips" id="gender"></div>
+    <div class="lb">Tính cách <small>(đổi câu thoại)</small></div><div class="chips" id="persona"></div>
+  </section>
+  <section data-pane="profile" hidden><h2>Làm quen</h2>
     <div class="two"><label>Tên của bạn<input type="text" id="nm" maxlength="20" placeholder="VD: Lan" spellcheck="false"></label>
       <label>Tên thú cưng (con đang chọn)<input type="text" id="pn" maxlength="12" spellcheck="false"></label></div>
-    <div class="note">💡 Không gõ được chữ có dấu ở đây? Gõ ở chỗ khác (Zalo, Notepad…) rồi <b>dán vào</b> bằng Ctrl+V.</div>
+
     <div class="lb">Gọi bạn là</div><div class="chips" id="call"></div>
     <input type="text" id="callx" maxlength="16" placeholder="Hoặc tự ghi: ox húi, bx hơm…" spellcheck="false" style="margin-top:7px;width:100%">
     <div class="lb">Thú cưng xưng là</div><div class="chips" id="selfc"></div>
     <input type="text" id="selfx" maxlength="8" placeholder="Hoặc tự ghi: tại hạ, trẫm, bổn cung…" spellcheck="false" style="margin-top:7px;width:100%"></section>
-  <section><h2>Vai diễn</h2>
-    <div class="note">Ba mục này chọn riêng, ghép kiểu nào cũng được. Con vật nào cũng nhận được mọi vị trí.</div>
-    <div class="lb">Vị trí trong công ty <small id="roleq" style="color:#6b6070"></small></div><div class="chips" id="role"></div>
-    <div class="lb">Giới tính <small style="color:#6b6070">(chỉ đổi ngoại hình)</small></div><div class="chips" id="gender"></div>
-    <div class="lb">Tính cách <small style="color:#6b6070">(đổi câu thoại)</small></div><div class="chips" id="persona"></div></section>
-  <section><h2>Màu sắc</h2>
+  <section data-pane="style"><h2>Màu sắc</h2>
     <div class="lb">Màu lông (con đang chọn)</div><div class="sw" id="fur"></div>
     <div class="lb">Màu bàn phím</div><div class="sw" id="kbc"></div>
     <div class="lb">Màu vòng cổ</div><div class="sw" id="collar"></div></section>
-  <section><h2>Hiển thị</h2>
+  <section data-pane="prefs" hidden><h2>Hiển thị</h2>
     <div class="lb">Kích thước</div><div class="chips" id="size"></div>
     <div class="lb">Bàn phím</div><div class="chips" id="kb"></div>
     <div style="margin-top:8px">
-    <label class="tog"><input type="checkbox" data-o="flip"><span>Bàn phím quay về phía thú cưng</span></label>
+    <label class="tog"><input type="checkbox" data-o="flip"><span>Quay bàn phím và chuột về phía thú cưng</span></label>
     <label class="tog"><input type="checkbox" data-o="popups"><span>Hiện chữ khi gõ và khi bấm chuột</span></label>
     <label class="tog"><input type="checkbox" data-o="top"><span>Luôn nằm trên cùng</span></label></div></section>
-  <section><h2>Tiếng gõ phím</h2><div class="chips" id="sound"></div>
-    <div class="lb">Giọng của thú cưng <small style="color:#6b6070">(khi chào và khi được bấm vào; giọng theo mục Giới tính)</small></div><div class="chips" id="voice"></div></section>
-  <section><h2>Nhắc nhở</h2>
-    <div class="row"><span>💧 Uống nước</span><span class="r"><select data-r="water"></select><button type="button" class="try" data-try="water">▶ Xem thử</button></span></div>
-    <div class="row"><span>👀 Cho mắt nghỉ</span><span class="r"><select data-r="eyes"></select><button type="button" class="try" data-try="eyes">▶ Xem thử</button></span></div>
-    <div class="row"><span>🧘 Đứng dậy vận động</span><span class="r"><select data-r="stand"></select><button type="button" class="try" data-try="stand">▶ Xem thử</button></span></div>
-    <div class="row"><span>📝 Lời nhắc tự ghi</span><span class="r"><select data-r="custom"></select><button type="button" class="try" data-try="custom">▶ Xem thử</button></span></div>
+  <section data-pane="prefs" hidden><div class="row soundRow"><h2>Tiếng gõ phím</h2>
+    <button type="button" class="try" id="hear"><i data-glyph="try"></i>Nghe thử</button></div>
+    <div id="sound"></div>
+    <div class="lb">Giọng của thú cưng <small style="color:#6b6070">(chỉ phát một lần khi đổi pet, theo giới tính đã chọn)</small></div><div class="chips" id="voice"></div></section>
+  <section data-pane="prefs" hidden><h2>Nhắc nhở</h2>
+    <div class="row"><span><i data-glyph="water"></i> Uống nước</span><span class="r"><select data-r="water"></select><button type="button" class="try" data-try="water"><i data-glyph="try"></i> Xem thử</button></span></div>
+    <div class="row"><span><i data-glyph="eyes"></i> Cho mắt nghỉ</span><span class="r"><select data-r="eyes"></select><button type="button" class="try" data-try="eyes"><i data-glyph="try"></i> Xem thử</button></span></div>
+    <div class="row"><span><i data-glyph="stand"></i> Đứng dậy vận động</span><span class="r"><select data-r="stand"></select><button type="button" class="try" data-try="stand"><i data-glyph="try"></i> Xem thử</button></span></div>
+    <div class="row"><span><i data-glyph="book"></i> Lời nhắc tự ghi</span><span class="r"><select data-r="custom"></select><button type="button" class="try" data-try="custom"><i data-glyph="try"></i> Xem thử</button></span></div>
     <input type="text" id="rtext" maxlength="60" placeholder="Ví dụ: gọi khách lúc 3 giờ chiều" spellcheck="false" style="width:100%;margin:4px 0 8px">
     <div id="more"></div>
     <button type="button" class="try" id="addnote" style="margin:0 0 10px">＋ Thêm lời nhắc tự ghi</button>
-    <div class="row"><span>🏃 Giờ tan làm <small style="color:#6b6070">(để trống = tắt)</small></span><span class="r"><input type="time" id="wend"><button type="button" class="try" data-try="soon">▶ Trước 5'</button><button type="button" class="try" data-try="off">▶ Đúng giờ</button></span></div></section>
-  <section><h2>Hệ thống</h2>
+    <div class="row"><span><i data-glyph="clock"></i> Giờ tan làm <small style="color:#6b6070">(để trống = tắt)</small></span><span class="r"><input type="time" id="wend"><button type="button" class="try" data-try="soon"><i data-glyph="try"></i> Trước 5'</button><button type="button" class="try" data-try="off"><i data-glyph="try"></i> Đúng giờ</button></span></div></section>
+  <section data-pane="prefs" hidden><h2>Hệ thống</h2>
     <label class="tog"><input type="checkbox" data-o="auto"><span>Mở cùng máy tính</span></label></section>
-</main>
+  </main>
+  <footer id="styleFoot" data-style-only><span>Lưu riêng cho từng pet · Không đổi chỉ số câu cá</span><button id="resetStyle" title="Trả biểu cảm và phụ kiện của pet này về mặc định">Đặt lại</button></footer>
+</div>
 <script src="zodiac.js"></script>
 <script src="roles.js"></script>
+<script src="game/glyphs.js"></script>
+<script>KZGlyph.paint()</script>
+<script src="game/core.js"></script>
+<script src="game/charms.js"></script>
+<script src="game/companion.js"></script>
+<script src="que/style.js"></script>
+<script src="que/acting.js"></script>
+<script src="que/key-tones.js"></script>
+<script src="que/accessories.js"></script>
+<script src="que/identity.js"></script>
+<script src="que/ink.js"></script>
+<script src="que/desktop.js"></script>
+<script src="que/closet.js"></script>
+<script src="que/buddy.js"></script>
+<script src="que/welcome.js"></script>
 <script>
 (()=>{ // own scope: zodiac.js already owns short global names (S, A, …)
 const {invoke}=window.__TAURI__.core,$=id=>document.getElementById(id);
@@ -111,10 +203,28 @@ const FUR=['','#f6f2ef','#cbc5d8','#f3a550','#c58b5b','#f8bfcc','#c9b8f5','#9fd0
 const COLLAR=['','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#3a3550','#ffffff','rainbow'];
 const SEVEN='linear-gradient(135deg,#e8463a,#f2903a,#f2c94e,#5cc45a,#4aa3e8,#4a5fd0,#9a5fd6)';
 const SIZES=[['s','Nhỏ'],['m','Vừa'],['l','Lớn']],KBS2=[['65','65% (gọn)'],['108','108 phím (đầy đủ)']];
-const SOUNDS=[['kb','Bàn phím cơ (cóc cóc)'],['oo','Ớ ớ'],['whip','Quất roi (chát!)'],['boing','Boing boing'],['pop','Bong bóng (póc)'],['meo','Meo meo'],['off','Tắt tiếng']];
+function paintSounds(selected){
+  const wrap=$('sound');
+  if(!wrap.childElementCount){
+    for(const [label,tones] of KeyTones.groups){
+      const title=document.createElement('div');title.className='lb';title.textContent=label;
+      const row=document.createElement('div');row.className='chips';
+      for(const [id,name] of tones){
+        const b=document.createElement('button');b.type='button';b.dataset.g='sound';b.dataset.v=id;
+        b.textContent=name;row.append(b);
+      }
+      wrap.append(title,row);
+    }
+  }
+  for(const b of wrap.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.v===selected));
+  $('hear').disabled=selected==='off';
+}
+$('hear').onclick=()=>window.__TAURI__.event.emitTo('main','key-preview',null);
 const EVERY=[0,20,30,45,60,90,120];
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s,esc=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 let S,auto=false;
+const closet=makeCloset(()=>S,preview);
+const buddy=makeBuddy(()=>S,closet);
 const pet=()=>A.find(a=>a.id===S.animal)||A[3];
 
 /* chips / swatches: one group = one value; label omitted = a colour swatch */
@@ -125,22 +235,29 @@ function group(id,list,value,label){
     (label||Array.isArray(list[0])?'':`<label class="wheel${value&&!list.includes(value)?' on':''}" style="--c:${value||'#fff'}" title="Chọn màu bất kỳ"><i></i><input type="color" data-w="${id}" value="${/^#[0-9a-f]{6}$/i.test(value)?value:'#f2a356'}"></label>`);
 }
 function preview(){
-  layoutKeys(S.kb_layout,S.flip);
-  const a=pet(),tag=S.pets[a.id],fur=S.furs[a.id];
-  const f7=fur==='rainbow',k7=S.kb==='rainbow';
-  $('pv').innerHTML=art({...a,...(fur&&!f7&&{fur}),...(S.kb&&!k7&&{accent:S.kb}),...(S.collar?{collar:S.collar}:KZX.gender(S.gender)&&{collar:KZX.gender(S.gender).collar}),...(tag&&{tag})},S.role?'idle':'happy');
-  const sv=$('pv').querySelector('svg');KZX.dress(sv,a,S);KZX.rainbow(sv,{fur:f7,furColor:a.fur,fur2:a.fur2,top:a.head[0]-a.head[2],kb:k7,accent:a.accent});const rf=KZX.roleFace(a,S.role);if(rf)sv.querySelector('.face').innerHTML=rf;fitTags($('pv'));
-  $('roleq').textContent=S.role&&KZX.role(S.role)?'“'+KZX.role(S.role).quote+'”':'';
-  $('pvname').textContent=tag||a.name;$('pvhow').textContent=a.howLong;
+  const a=pet(),tag=S.pets[a.id];
+  closet.refresh();
+  const three=!!S.que_3d;
+  $('orbit').hidden=!three;
+  document.body.classList.add('zoo');
+  for(const image of document.querySelectorAll('.pk img')){
+    const src='art/zoo/'+(three?'pets':'ink')+'/'+image.parentNode.dataset.a+'.webp';
+    if(image.getAttribute('src')!==src)image.src=src;
+  }
+  for(const b of document.querySelectorAll('[data-look]'))b.setAttribute('aria-pressed',String(three===(b.dataset.look==='3')));
+  KZQue.mount($('pv'),three,S.flip,a.id,S);
+  $('pvname').textContent=tag||(a.id==='gautrucdo'?'Quế':a.name);
+  buddy.refresh();
+  $('pvhow').textContent=([KZX.gender(S.gender)?.label,KZX.persona(S.persona)?.label].filter(Boolean).join(' · ')||'Chỉnh hồ sơ')+'  ›';
 }
 function paint(){
   const a=pet();
   for(const b of document.querySelectorAll('.pk [data-a]'))b.setAttribute('aria-pressed',b.dataset.a===S.animal);
   group('call',CALLS,CALLS.includes(S.call)?S.call:null,cap);group('selfc',SELF,SELF.includes(S.selfcall||'')?S.selfcall||'':null,v=>v?cap(v):'Tự động');
   group('fur',FUR,S.furs[a.id]||'');group('kbc',KBC,S.kb||'');group('collar',COLLAR,S.collar||'');
-  group('role',[['','Không'],...KZX.roles.map(r=>[r.id,r.name])],S.role||'');group('gender',[['','Không'],...KZX.genders.map(g=>[g.id,g.label])],S.gender||'');
+  group('gender',[['','Không'],...KZX.genders.map(g=>[g.id,g.label])],S.gender||'');
   group('persona',[['','Mặc định'],...KZX.personas.map(p=>[p.id,p.label])],S.persona||'');
-  group('voice',[['off','Tắt'],['call','Tiếng kêu'],['sass','Câu đanh đá']],S.voice||'sass');group('size',SIZES,S.size);group('kb',KBS2,S.kb_layout);group('sound',SOUNDS,S.sound_kind);
+  group('voice',[['off','Tắt'],['call','Tiếng kêu'],['sass','Câu đanh đá']],S.voice||'sass');group('size',SIZES,S.size);group('kb',KBS2,S.kb_layout);paintSounds(S.sound_kind);
   for(const c of document.querySelectorAll('[data-o]'))c.checked=c.dataset.o==='auto'?auto:!!S[{full:'full_body',top:'on_top'}[c.dataset.o]||c.dataset.o];
   $('pn').placeholder=a.name;if(document.activeElement!==$('pn'))$('pn').value=S.pets[a.id]||'';
   preview();
@@ -152,18 +269,19 @@ let rt;const saveRemind=()=>{clearTimeout(rt);rt=setTimeout(()=>invoke('save_rem
   text:S.remind.text,workEnd:S.remind.work_end,more:S.remind.more}),250);};
 /* extra self-written reminders ("+" button): a row each = how often, the text, try it, remove it */
 const every=v=>(EVERY.includes(v)?EVERY:[...EVERY,v].sort((a,b)=>a-b)).map(m=>`<option value="${m}"${m===v?' selected':''}>${m?'Mỗi '+m+' phút':'Tắt'}</option>`).join('');
-function paintMore(){$('more').innerHTML=S.remind.more.map((n,i)=>`<div class="row" style="gap:6px"><input type="text" data-nt="${i}" maxlength="60" value="${esc(n.text)}" placeholder="Lời nhắc ${i+2}: ví dụ uống thuốc" spellcheck="false" style="flex:1;min-width:0"><span class="r"><select data-ne="${i}">${every(n.every)}</select><button type="button" class="try" data-try="more:${i}">▶ Xem thử</button><button type="button" class="try" data-del="${i}" title="Xoá lời nhắc này">✕</button></span></div>`).join('');
+function paintMore(){$('more').innerHTML=S.remind.more.map((n,i)=>`<div class="row" style="gap:6px"><input type="text" data-nt="${i}" maxlength="60" value="${esc(n.text)}" placeholder="Lời nhắc ${i+2}: ví dụ uống thuốc" spellcheck="false" style="flex:1;min-width:0"><span class="r"><select data-ne="${i}">${every(n.every)}</select><button type="button" class="try" data-try="more:${i}"><i data-glyph="try"></i> Xem thử</button><button type="button" class="try" data-del="${i}" title="Xoá lời nhắc này">✕</button></span></div>`).join('');
+  KZGlyph.paint($('more'));
   $('addnote').hidden=S.remind.more.length>=8;}
 
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-a]'),g=e.target.closest('[data-g]'),t=e.target.closest('[data-try]'),del=e.target.closest('[data-del]');
   if(del){S.remind.more.splice(+del.dataset.del,1);paintMore();saveRemind();return;}
   if(e.target.id==='addnote'){S.remind.more.push({every:60,text:''});paintMore();$('more').querySelector('.row:last-child input').focus();saveRemind();return;}
-  if(a){S.animal=a.dataset.a;opt('animal',S.animal);$('pn').value=S.pets[S.animal]||'';paint();}
+  if(a&&a.dataset.a!==S.animal){S.animal=a.dataset.a;opt('animal',S.animal);$('pn').value=S.pets[S.animal]||'';paint();}
   else if(t){saveRemind();setTimeout(()=>invoke('try_remind',{kind:t.dataset.try}),300);}
   else if(g){const k=g.dataset.g,v=g.dataset.v;
     if(k==='size'){S.size=v;opt('size',v);}else if(k==='kb'){S.kb_layout=v;opt('kb',v);}else if(k==='sound'){S.sound_kind=v;opt('sound',v);}
-    else if(k==='role'||k==='gender'||k==='persona'||k==='voice'){S[k]=v;opt(k,v);}
+    else if(k==='gender'||k==='persona'||k==='voice'){S[k]=v;opt(k,v);}
     else{if(k==='call'){S.call=v;$('callx').value='';}else if(k==='selfc'){S.selfcall=v;$('selfx').value='';}else if(k==='fur')S.furs[S.animal]=v;else if(k==='kbc')S.kb=v;else S.collar=v;saveProfile();}
     paint();}
 });
@@ -189,6 +307,12 @@ $('pn').addEventListener('input',e=>{S.pets[S.animal]=e.target.value.trim().slic
 $('callx').addEventListener('input',e=>{S.call=e.target.value.trim().slice(0,16)||'bạn';saveProfile();group('call',CALLS,CALLS.includes(S.call)?S.call:null,cap);});
 $('selfx').addEventListener('input',e=>{S.selfcall=e.target.value.trim().slice(0,8);saveProfile();group('selfc',SELF,SELF.includes(S.selfcall)?S.selfcall:null,v=>v?cap(v):'Tự động');});
 $('rtext').addEventListener('input',e=>{S.remind.text=e.target.value;saveRemind();});
+for(const b of document.querySelectorAll('[data-look]'))b.onclick=()=>{
+  S.que_3d=b.dataset.look==='3';opt('que_3d',S.que_3d?1:0);preview();
+};
+window.__TAURI__.event?.listen('reload',({payload:p})=>{
+  if(S&&(p.animal!==S.animal||p.que_3d!==S.que_3d)){S.animal=p.animal;S.que_3d=p.que_3d;paint();}
+});
 $('upd').addEventListener('click',()=>{invoke('check_update_now');$('upd').textContent='Đang kiểm tra… xem thú cưng trả lời';setTimeout(()=>$('upd').textContent='Kiểm tra cập nhật',5000);});
 
 (async()=>{
@@ -197,12 +321,13 @@ $('upd').addEventListener('click',()=>{invoke('check_update_now');$('upd').textC
   /* animal faces for the picker, drawn once in the plain view */
   layoutKeys('65',false);setFull(false);
   A.forEach((a,i)=>$(i<12?'pk1':'pk2').insertAdjacentHTML('beforeend',
-    `<button type="button" data-a="${a.id}" title="${a.howLong}">${art(a,'idle').replace(/viewBox="[^"]*"/,'viewBox="22 4 256 186"')}${a.name}</button>`));
+    `<button type="button" data-a="${a.id}" title="${a.howLong}"><img src="art/zoo/pets/${a.id}.webp" alt="">${a.name}</button>`));
   for(const s of document.querySelectorAll('select[data-r]')){const v=S.remind[s.dataset.r],o=EVERY.includes(v)?EVERY:[...EVERY,v].sort((a,b)=>a-b);
     s.innerHTML=o.map(m=>`<option value="${m}"${m===v?' selected':''}>${m?'Mỗi '+m+' phút':'Tắt'}</option>`).join('');}
   $('nm').value=S.name||'';$('callx').value=CALLS.includes(S.call)?'':S.call;$('selfx').value=SELF.includes(S.selfcall||'')?'':S.selfcall;$('rtext').value=S.remind.text||'';$('wend').value=S.remind.work_end||'';
   $('ver').textContent='Phiên bản '+(await window.__TAURI__.app.getVersion().catch(()=>''));
   paint();
+  welcomeV3(S,closet);
 })();
 })();
 </script>

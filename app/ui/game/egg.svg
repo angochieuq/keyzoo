@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150">
+  <defs>
+    <radialGradient id="h" cx="32%" cy="28%" r="72%">
+      <stop stop-color="#fffce1"/><stop offset=".48" stop-color="#ffe496"/><stop offset=".84" stop-color="#ffbe58"/><stop offset="1" stop-color="#ed8f3b"/>
+    </radialGradient>
+    <clipPath id="inside"><path id="egg" d="M75 6C46 6 22 62 22 95C22 158 128 158 128 95C128 62 104 6 75 6Z"/></clipPath>
+  </defs>
+  <use href="#egg" fill="url(#h)"/>
+  <g clip-path="url(#inside)">
+    <path d="M19 87Q75 130 131 87L131 116Q75 152 19 116Z" fill="#098d84"/>
+    <path d="M17 85Q75 130 133 85M17 113Q75 154 133 113" fill="none" stroke="#fff6d0" stroke-width="5"/>
+    <path d="M26 102L39 110L48 118L58 115L75 124L88 115L103 118L112 111L126 102" fill="none" stroke="#67d9b0" stroke-width="5"/>
+    <g fill="#ff7653"><circle cx="42" cy="76" r="7"/><circle cx="107" cy="69" r="8"/><circle cx="85" cy="37" r="5"/></g>
+    <path d="M72 53L78 67L93 70L82 81L84 96L72 89L57 96L61 81L51 70L66 67Z" fill="#fff4ba" stroke="#da8044" stroke-width="3"/>
+    <ellipse cx="53" cy="37" rx="8" ry="15" fill="#fff" opacity=".9" transform="rotate(29 53 37)"/>
+  </g>
+  <use href="#egg" fill="none" stroke="#623526" stroke-width="4"/>
+</svg>

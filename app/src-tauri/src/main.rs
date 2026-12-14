@@ -36,7 +36,7 @@ const ANIMALS: &[(&str, &str)] = &[
     ("cao", "Cáo"),
     ("canhcut", "Chim cánh cụt"),
     ("ech", "Ếch"),
-    ("thantai", "Mèo thần tài"),
+    ("rua", "Rùa"),
     ("raica", "Rái cá"),
     ("hama", "Hà mã lùn"),
     ("gautrucdo", "Gấu trúc đỏ"),
@@ -49,13 +49,33 @@ const ANIMALS: &[(&str, &str)] = &[
     ("aq", "AQ"),
 ];
 /// key sound packs: "kb" = recorded mechanical clicks, the others are generated in the page
-const SOUNDS: [(&str, &str); 7] = [
-    ("kb", "Bàn phím cơ (cóc cóc)"),
+const SOUNDS: [(&str, &str); 27] = [
     ("oo", "Ớ ớ"),
-    ("whip", "Quất roi (chát!)"),
-    ("boing", "Boing boing"),
-    ("pop", "Bong bóng (póc)"),
     ("meo", "Meo meo"),
+    ("quack", "Cạp cạp"),
+    ("pup", "Gâu gâu"),
+    ("frog", "Ộp ộp"),
+    ("chick", "Chíp chíp"),
+    ("owl", "Cú mèo"),
+    ("squeak", "Chít chít"),
+    ("bot", "Rô-bốt"),
+    ("alien", "Người sao Hỏa"),
+    ("boo", "Ma nhí"),
+    ("haha", "Hí hí"),
+    ("kb", "Bàn phím cơ"),
+    ("soft", "Phím êm"),
+    ("wood", "Gõ gỗ"),
+    ("type", "Máy đánh chữ"),
+    ("marimba", "Mộc cầm"),
+    ("kalimba", "Kalimba"),
+    ("harp", "Đàn hạc"),
+    ("glass", "Chuông pha lê"),
+    ("pop", "Bong bóng"),
+    ("whip", "Quất roi"),
+    ("boing", "Lò xo"),
+    ("arcade", "Điện tử 8-bit"),
+    ("rain", "Giọt mưa"),
+    ("coin", "Xu vàng"),
     ("off", "Tắt tiếng"),
 ];
 const KEYBOARDS: [(&str, &str); 2] = [("65", "65% (gọn)"), ("108", "108 phím (đầy đủ)")];
@@ -131,14 +151,21 @@ struct Settings {
     pets: HashMap<String, String>,
     /// coat colour chosen per animal ("#rrggbb")
     furs: HashMap<String, String>,
-    /// office role, gender look and personality (ids from ui/roles.js, "" = none); each is chosen on its own
-    role: String,
+    /// Independent gender and personality preferences. Old role IDs are ignored.
     gender: String,
     persona: String,
     /// the pet's voice: "off", "call" (its own call) or "sass" (one very sassy line)
     voice: String,
     /// the "get to know you" card was shown once
     asked: bool,
+    /// Set after the upgrade guide is actually displayed, or at first install.
+    tour_v3: bool,
+    /// the pet is out fishing in its pond window instead of at the keyboard; kept across restarts
+    fishing: bool,
+    /// Saved under its original key for compatibility. Both styles use the new pond.
+    que_3d: bool,
+    /// the pond window's size (logical px) after the user resized it; None = the default size
+    pond_size: Option<(f64, f64)>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -161,11 +188,14 @@ impl Default for Settings {
             collar: String::new(),
             pets: HashMap::new(),
             furs: HashMap::new(),
-            role: String::new(),
             gender: String::new(),
             persona: String::new(),
             voice: "sass".into(),
             asked: false,
+            tour_v3: false,
+            fishing: false,
+            que_3d: false,
+            pond_size: None,
         }
     }
 }
@@ -293,6 +323,11 @@ fn set_option(app: AppHandle, key: String, value: String) {
     let Some(win) = app.get_webview_window("main") else { return };
     let st = app.state::<AppState>();
     let on = value == "1";
+    if key == "tour_v3" && on {
+        st.settings.lock().unwrap().tour_v3 = true;
+        st.save();
+        return;
+    }
     // resizing moves the window, and the Moved handler locks the settings too: resize only after this lock is gone
     let mut resize = false;
     {
@@ -306,17 +341,20 @@ fn set_option(app: AppHandle, key: String, value: String) {
                 resize = true;
             }
             // the page owns the id lists; an id it does not know simply shows nothing
-            "role" | "gender" | "persona" if value.len() <= 16 && value.chars().all(|c| c.is_ascii_alphanumeric()) => match key.as_str() {
-                "role" => s.role = value,
+            "gender" | "persona" if value.len() <= 16 && value.chars().all(|c| c.is_ascii_alphanumeric()) => match key.as_str() {
                 "gender" => s.gender = value,
                 _ => s.persona = value,
             },
             "voice" if matches!(value.as_str(), "off" | "call" | "sass") => s.voice = value,
+            "que_3d" => s.que_3d = on,
             "flip" => s.flip = on,
             "popups" => s.popups = on,
             "top" => {
                 s.on_top = on;
                 let _ = win.set_always_on_top(on);
+                if let Some(pond) = app.get_webview_window("pond") {
+                    let _ = pond.set_always_on_top(on);
+                }
             }
             "auto" => autostart::set(&app, on),
             _ => return,
@@ -328,6 +366,14 @@ fn set_option(app: AppHandle, key: String, value: String) {
             (s.size.clone(), false)
         };
         resize_keep_bottom(&win, &size, full);
+    }
+    if key == "animal" {
+        if let Some(pond) = app.get_webview_window("pond") {
+            let s = st.settings.lock().unwrap().clone();
+            // Keep the same native window, size and position when changing pets.
+            let pet = serde_json::to_string(&s.animal).unwrap_or_default();
+            let _ = pond.eval(format!("location.replace('/{}?pet='+encodeURIComponent({pet}))", pond_page(&s)));
+        }
     }
     push(&app);
 }
@@ -351,8 +397,20 @@ fn check_update_now(app: AppHandle) {
     std::thread::spawn(move || check_update(&app, true));
 }
 
+#[tauri::command]
+async fn show_closet(app: AppHandle) {
+    open_panel(&app, "settings.html?panel=style");
+    if let Some(settings) = app.get_webview_window("settings") {
+        let _ = settings.emit_to("settings", "show-closet", ());
+    }
+}
+
 /// the one big settings window (menu "Cài đặt…"); a second request brings the open one to the front
 fn open_settings(app: &AppHandle) {
+    open_panel(app, "settings.html");
+}
+
+fn open_panel(app: &AppHandle, page: &str) {
     if let Some(w) = app.get_webview_window("settings") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -361,7 +419,7 @@ fn open_settings(app: &AppHandle) {
     }
     // WebView2 refuses a second window in the same data folder unless it starts with the very same browser arguments
     let args = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()).unwrap_or_default();
-    let made = tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App("settings.html".into()))
+    let made = tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App(page.into()))
         .additional_browser_args(&args)
         .title("KeyZoo – Cài đặt")
         .skip_taskbar(true) // KeyZoo lives in the tray: no big taskbar button, not even for this window
@@ -372,6 +430,162 @@ fn open_settings(app: &AppHandle) {
     if let Err(e) = made {
         eprintln!("settings window: {e}");
     }
+}
+
+/// The mini-game window: a normal, focusable window (the pet window never takes the keyboard).
+fn open_game(app: &AppHandle, rewards: bool) {
+    if let Some(w) = app.get_webview_window("game") {
+        if rewards { let _ = w.emit_to("game", "show-rewards", ()); }
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let args = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()).unwrap_or_default();
+    let page = if rewards { "game.html?rewards=1" } else { "game.html" };
+    let mut b = tauri::WebviewWindowBuilder::new(app, "game", tauri::WebviewUrl::App(page.into()))
+        .additional_browser_args(&args)
+        .title("KeyZoo – Câu cá")
+        .skip_taskbar(true)
+        .inner_size(480.0, 560.0)
+        .resizable(false)
+        .center();
+    // a side panel: full screen height against the left or right edge, on the side away from the pet so it never covers it
+    let pet = app.get_webview_window("main");
+    if let Some(m) = pet.as_ref().and_then(|w| w.current_monitor().ok().flatten()).or_else(|| app.primary_monitor().ok().flatten()) {
+        let (wa, sf) = (m.work_area(), m.scale_factor());
+        let (x0, y0, ww, wh) = (wa.position.x as f64 / sf, wa.position.y as f64 / sf, wa.size.width as f64 / sf, wa.size.height as f64 / sf);
+        let pet_x = pet.and_then(|w| Some(w.outer_position().ok()?.x as f64 / sf + w.outer_size().ok()?.width as f64 / sf / 2.0)).unwrap_or(x0 + ww);
+        let x = if pet_x > x0 + ww / 2.0 { x0 } else { x0 + ww - 480.0 };
+        b = b.inner_size(480.0, (wh - 40.0).max(480.0)).position(x, y0); // 40: title bar and frame
+    }
+    if let Err(e) = b.build() {
+        eprintln!("game window: {e}");
+    }
+}
+
+fn pond_page(_s: &Settings) -> &'static str {
+    "que/pond.html"
+}
+
+#[tauri::command]
+async fn show_game(app: AppHandle, rewards: Option<bool>) {
+    open_game(&app, rewards.unwrap_or(false));
+}
+
+#[tauri::command]
+async fn show_buddy(app: AppHandle) {
+    open_buddy(&app);
+}
+
+fn open_buddy(app: &AppHandle) {
+    open_panel(app, "settings.html?panel=buddy");
+    let _ = app.emit_to("settings", "show-buddy", ());
+}
+
+/// Both scenes share the bag. The main window runs the automatic fishing clock.
+fn set_fishing_mode(app: &AppHandle, on: bool) {
+    // the menu, the activity picker and the startup restore can all ask at once: one at a time, or two ponds race
+    static BUSY: Mutex<()> = Mutex::new(());
+    let _one = BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    fish_log(app, &format!("set_fishing_mode({on})"));
+    let Some(main) = app.get_webview_window("main") else { return };
+    let remember = |v: bool| {
+        if let Some(st) = app.try_state::<AppState>() {
+            st.settings.lock().unwrap().fishing = v;
+            st.save();
+            let _ = app.emit("fishing-mode", v);
+        }
+    };
+    let pond = app.get_webview_window("pond");
+    if !on {
+        if let Some(w) = pond {
+            let _ = main.show(); // back to the keyboard where it was
+            let _ = w.close();
+        }
+        remember(false);
+        return;
+    }
+    if pond.is_some() || !main.is_visible().unwrap_or(false) {
+        return; // already fishing, or the user hid the pet
+    }
+    // a small window docked above the taskbar in the bottom-right corner, just big enough for the pond
+    let Some(m) = main.current_monitor().ok().flatten().or_else(|| app.primary_monitor().ok().flatten()) else { return };
+    let (wa, sf) = (m.work_area(), m.scale_factor());
+    let (wx, wy, ww, wh) = (wa.position.x as f64 / sf, wa.position.y as f64 / sf, wa.size.width as f64 / sf, wa.size.height as f64 / sf);
+    let (animal, saved, page, on_top) = {
+        let s = app.state::<AppState>();
+        let s = s.settings.lock().unwrap();
+        (s.animal.clone(), s.pond_size, pond_page(&s), s.on_top)
+    };
+    let (w, h) = saved.unwrap_or_else(|| {
+        let w = (ww / 4.4).clamp(360.0, 500.0);
+        (w, w * 0.6)
+    });
+    let (w, h) = (w.clamp(POND_MIN.0, ww * 0.9), h.clamp(POND_MIN.1, wh * 0.9));
+    let args = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()).unwrap_or_default();
+    let made = tauri::WebviewWindowBuilder::new(app, "pond", tauri::WebviewUrl::App(page.into()))
+        .additional_browser_args(&args)
+        .initialization_script(format!("window.KZ_PET=new URLSearchParams(location.search).get('pet')||{};", serde_json::to_string(&animal).unwrap_or_default()))
+        .title("KeyZoo – câu cá")
+        .transparent(true)
+        .decorations(false)
+        .always_on_top(on_top)
+        .skip_taskbar(true)
+        .resizable(true) // the page has a grip in its top-left corner (startResizeDragging); the bottom-right corner stays docked
+        .min_inner_size(POND_MIN.0, POND_MIN.1)
+        .shadow(false)
+        .focused(false)
+        .inner_size(w, h)
+        .position(wx + ww - w - 12.0, wy + wh - h)
+        .build();
+    fish_log(app, &format!("pond window built: {}", made.is_ok()));
+    match made {
+        Ok(_) => {
+            let _ = main.hide();
+            remember(true);
+        }
+        Err(e) => {
+            fish_log(app, &format!("pond window: {e}"));
+            eprintln!("pond window: {e}");
+        }
+    }
+    fish_log(app, "done");
+}
+
+const POND_MIN: (f64, f64) = (240.0, 150.0);
+
+/// test builds: a line per fishing step in fishing.log next to settings.json, to find where a hang starts
+fn fish_log(app: &AppHandle, what: &str) {
+    use std::io::Write;
+    let Some(st) = app.try_state::<AppState>() else { return };
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(st.path.with_file_name("fishing.log")) {
+        let _ = writeln!(f, "{t} {what}");
+    }
+}
+
+/// test builds: every 2 s ask the main thread for a no-op; a reply later than 3 s goes to fishing.log
+fn watch_main_thread(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let t0 = std::time::Instant::now();
+        if app.run_on_main_thread(move || { let _ = tx.send(()); }).is_err() {
+            return;
+        }
+        if rx.recv_timeout(std::time::Duration::from_secs(3)).is_err() {
+            fish_log(&app, "MAIN THREAD STUCK > 3 s");
+            let _ = rx.recv();
+            fish_log(&app, &format!("main thread back after {:.1} s", t0.elapsed().as_secs_f64()));
+        }
+    });
+}
+
+/// Switch between the keyboard and the current fishing scene.
+#[tauri::command]
+async fn set_fishing(app: AppHandle, on: bool) {
+    set_fishing_mode(&app, on);
 }
 
 fn apply_size(win: &WebviewWindow, size: &str, full: bool) {
@@ -417,6 +631,15 @@ fn keep_visible(app: AppHandle) {
             continue;
         }
         let on_top = app.try_state::<AppState>().map(|s| s.settings.lock().unwrap().on_top).unwrap_or(true);
+        // a focused settings or game window sits above the pet (see on_window_event): do not climb back over it
+        let panel = ["settings", "game"].iter().any(|l| app.get_webview_window(l).is_some_and(|w| w.is_focused().unwrap_or(false)));
+        #[cfg(windows)]
+        if let Some(Ok(h)) = app.get_webview_window("pond").map(|w| w.hwnd()) {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE};
+            if on_top && !panel {
+                unsafe { SetWindowPos(h.0 as _, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS) };
+            }
+        }
         // Windows puts the taskbar button back after the window is shown again or Explorer restarts: keep taking it off
         #[cfg(windows)]
         let _ = win.set_skip_taskbar(true);
@@ -431,7 +654,7 @@ fn keep_visible(app: AppHandle) {
                 if IsIconic(h) != 0 {
                     ShowWindow(h, SW_SHOWNOACTIVATE);
                 }
-                if on_top {
+                if on_top && !panel {
                     // back to the top of the always-on-top group, without taking focus
                     SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
                 }
@@ -463,13 +686,25 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let settings = MenuItemBuilder::with_id("settings", "Cài đặt…").build(app)?;
     let update = MenuItemBuilder::with_id("update", format!("Kiểm tra cập nhật (đang v{})", updater::CURRENT)).build(app)?;
     let quit = MenuItemBuilder::with_id("quit", "Thoát").build(app)?;
-    MenuBuilder::new(app).item(&settings).item(&update).separator().item(&quit).build()
+    let game = MenuItemBuilder::with_id("game", "Câu cá & mini game…").build(app)?;
+    let buddy = MenuItemBuilder::with_id("buddy", "Tiến độ pet và nhiệm vụ…").build(app)?;
+    let companion = MenuItemBuilder::with_id("companion", "Đồng hành (dừng câu)").build(app)?;
+    let manual = MenuItemBuilder::with_id("manual", "Tự câu").build(app)?;
+    let auto = MenuItemBuilder::with_id("auto", "Auto câu cá").build(app)?;
+    let desk = MenuItemBuilder::with_id("desk", "Về bàn phím").build(app)?;
+    MenuBuilder::new(app).item(&buddy).item(&game).separator()
+        .item(&companion).item(&manual).item(&auto).item(&desk).separator().item(&settings).item(&update).separator().item(&quit).build()
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
     match id {
+        "buddy" => open_buddy(app),
+        "game" => open_game(app, false),
+        "companion" | "manual" | "auto" | "desk" => {
+            let _ = app.emit_to("main", "activity-choice", id);
+        }
         "settings" => {
-            if let Some(w) = app.get_webview_window("main") {
+            if let Some(w) = app.get_webview_window("main").filter(|_| app.get_webview_window("pond").is_none()) {
                 let _ = w.show(); // also the way back for a pet that went missing
             }
             open_settings(app);
@@ -916,14 +1151,40 @@ fn main() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
+            if let Some(w) = app.get_webview_window("main").filter(|_| app.get_webview_window("pond").is_none()) {
                 let _ = w.show();
             }
         }))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![get_settings, show_menu, save_profile, save_reminders, pause_keys, install_update, lite, set_option, get_autostart, try_remind, check_update_now])
+        .invoke_handler(tauri::generate_handler![get_settings, show_menu, show_closet, save_profile, save_reminders, pause_keys, install_update, lite, set_option, get_autostart, try_remind, check_update_now, set_fishing, show_game, show_buddy])
         .on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()))
         .on_window_event(|win, ev| {
+            if matches!(win.label(), "settings" | "game") {
+                // the pet is always on top; a KeyZoo panel joins it while the user works in it, so the pet never covers it
+                if let tauri::WindowEvent::Focused(f) = ev {
+                    let _ = win.set_always_on_top(*f);
+                }
+            }
+            if win.label() == "pond" {
+                if matches!(ev, tauri::WindowEvent::CloseRequested { .. }) {
+                    if let Some(main) = win.app_handle().get_webview_window("main") {
+                        let _ = main.show();
+                        let _ = win.app_handle().emit("fishing-mode", false);
+                    }
+                    if let Some(st) = win.app_handle().try_state::<AppState>() {
+                        st.settings.lock().unwrap().fishing = false;
+                        st.save();
+                    }
+                }
+                if let (tauri::WindowEvent::Resized(sz), Ok(sf)) = (ev, win.scale_factor()) {
+                    if sz.width > 0 && sz.height > 0 {
+                        if let Some(st) = win.app_handle().try_state::<AppState>() {
+                            st.settings.lock().unwrap().pond_size = Some((sz.width as f64 / sf, sz.height as f64 / sf));
+                            st.save();
+                        }
+                    }
+                }
+            }
             if win.label() != "main" {
                 return; // the settings window: its key-hook pause is handled by settings_guard()
             }
@@ -936,7 +1197,8 @@ fn main() {
             }
         })
         .setup(|app| {
-            updater::cleanup();
+            let preview = matches!(app.config().identifier.as_str(), "vn.congiap.desktoppet.zoo3d" | "vn.congiap.desktoppet.zoo3dqa");
+            if !preview { updater::cleanup(); }
             let dir = app.path().app_config_dir()?;
             fs::create_dir_all(&dir)?;
             let path = dir.join("settings.json");
@@ -945,6 +1207,9 @@ fn main() {
                 .ok()
                 .and_then(|t| serde_json::from_str(&t).ok())
                 .unwrap_or_default();
+            if settings.animal == "thantai" {
+                settings.animal = "rua".into();
+            }
             if settings.remind.is_old_default() {
                 settings.remind = Remind::default(); // untouched reminders move to the new defaults
             }
@@ -954,14 +1219,27 @@ fn main() {
                 settings.sound_kind = "off".into();
             }
 
-            if drop_legacy_autostart() || first_run {
+            if preview {
+                // The trial uses a separate app data directory and never migrates the installed copy.
+                if first_run {
+                    settings.animal = "dan".into();
+                    settings.pets.insert("gautrucdo".into(), "Quế".into());
+                    settings.que_3d = false;
+                    settings.fishing = false;
+                    settings.asked = true;
+                    settings.sound_kind = "off".into();
+                    settings.voice = "off".into();
+                    settings.pond_size = Some((496.0, 292.0));
+                }
+            } else if drop_legacy_autostart() || first_run {
                 autostart::set(app.handle(), true);
             } else {
                 autostart::migrate(app.handle());
             }
             let menu = build_menu(app.handle())?;
             // first run: the settings window opens by itself to say hello
-            let greet = !std::mem::replace(&mut settings.asked, true);
+            if first_run { settings.tour_v3 = true; }
+            let greet = !std::mem::replace(&mut settings.asked, true) || !settings.tour_v3;
 
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().cloned().expect("app icon"))
@@ -975,9 +1253,23 @@ fn main() {
             place(&win, settings.pos);
             let _ = win.show();
 
+            let fishing = settings.fishing;
             app.manage(AppState { path, settings: Mutex::new(settings), menu });
             app.state::<AppState>().save();
-            if greet {
+            watch_main_thread(app.handle().clone());
+            if fishing {
+                // it was out fishing when KeyZoo closed: back to the pond once the pet window is up
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(1500));
+                    set_fishing_mode(&handle, true);
+                });
+            }
+            if preview && std::env::args_os().any(|arg| arg == "--rewards") {
+                open_game(app.handle(), true);
+            } else if preview && std::env::args_os().any(|arg| arg == "--buddy") {
+                open_buddy(app.handle());
+            } else if greet || (preview && std::env::args_os().any(|arg| arg == "--closet")) {
                 open_settings(app.handle());
             }
 
@@ -1045,7 +1337,7 @@ fn main() {
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(60));
-                while !check_update(&handle, false) {
+                while !preview && !check_update(&handle, false) {
                     std::thread::sleep(std::time::Duration::from_secs(3 * 3600));
                 }
             });
@@ -1057,10 +1349,8 @@ fn main() {
                 let mut last = (f64::NAN, f64::NAN);
                 loop {
                     std::thread::sleep(std::time::Duration::from_millis(40));
-                    let Some(w) = handle.get_webview_window("main") else { continue };
-                    if !w.is_visible().unwrap_or(false) {
-                        continue;
-                    }
+                    let shown = |l: &str| handle.get_webview_window(l).filter(|w| w.is_visible().unwrap_or(false));
+                    let Some(w) = shown("pond").or_else(|| shown("main")) else { continue };
                     if let (Ok(c), Ok(p), Ok(sf)) = (handle.cursor_position(), w.outer_position(), w.scale_factor()) {
                         let rel = (((c.x - p.x as f64) / sf).round(), ((c.y - p.y as f64) / sf).round());
                         if rel != last {
