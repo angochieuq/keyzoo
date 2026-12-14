@@ -67,6 +67,41 @@ Vào mục [**Releases**](../../releases/latest):
 - **Hơn 700 câu thoại troll**, bốc không lặp lại cho tới khi hết lượt, có trend Việt Nam: *"Gõ ít thôi!"*, *"Còn cái nịt! Lương tháng này còn cái nịt!"*, *"Alt+Tab nhanh vậy, sếp tới hả?"*… Có phản ứng với Ctrl+C/V/Z/S, Caps Lock, chụp màn hình, giờ cơm trưa, chiều thứ Sáu.
 - **Không phiền**: nền trong suốt, bấm xuyên qua được, nhớ vị trí, tự mở cùng Windows.
 
+## Nhân vật, hồ câu và đồ câu
+
+Tất cả hình dưới đây lấy từ ảnh có sẵn trong app (`app/ui/art/zoo`). Muốn vẽ lại sau khi đổi hình, chạy `python tools/readme-sheets.py`.
+
+![29 nhân vật 3D](docs/v3/nhan-vat-3d.webp)
+
+![9 vùng nước câu cá và 5 kiểu thời tiết](docs/v3/canh-cau-3d.webp)
+
+![10 cần câu](docs/v3/can-cau.webp)
+
+![11 loại mồi và 9 món đồ nghề](docs/v3/moi-do-nghe.webp)
+
+<details>
+<summary><strong>Sổ cá: 140 mẫu ở 9 vùng nước</strong></summary>
+
+![Sổ cá 140 mẫu](docs/v3/so-ca.webp)
+
+</details>
+
+<details>
+<summary><strong>40 phụ kiện và 13 món từ trứng</strong></summary>
+
+![Phụ kiện và đồ từ trứng](docs/v3/phu-kien.webp)
+
+</details>
+
+<details>
+<summary><strong>Bản 2D của nhân vật và vùng nước</strong></summary>
+
+![29 nhân vật 2D](docs/v3/nhan-vat-2d.webp)
+
+![9 vùng nước 2D](docs/v3/canh-cau-2d.webp)
+
+</details>
+
 ## Cách dùng
 
 - **Kéo** để di chuyển. **Bấm** để xoa đầu.
