@@ -1,0 +1,52 @@
+# The macOS DMG is built and signed on the local Mac, then attached to the draft release.
+# This job only notarizes and staples it with the Apple ID secrets, then replaces the asset.
+name: Notarize macOS DMG
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, e.g. v3.0.1
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  notarize:
+    runs-on: macos-latest
+    steps:
+      - name: Download the signed DMG from the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          V="${TAG#v}"
+          NAME="MacOS-KeyZoo-v$V.dmg"
+          REL=$(gh api "repos/$REPO/releases" --jq ".[] | select(.tag_name==\"$TAG\") | .id" | head -1)
+          ASSET=$(gh api "repos/$REPO/releases/$REL/assets" --jq ".[] | select(.name==\"$NAME\") | .id")
+          test -n "$REL" && test -n "$ASSET"
+          gh api -H 'Accept: application/octet-stream' "repos/$REPO/releases/assets/$ASSET" > "$NAME"
+          codesign --verify --verbose=2 "$NAME"
+          echo "NAME=$NAME" >> "$GITHUB_ENV"; echo "REL=$REL" >> "$GITHUB_ENV"; echo "ASSET=$ASSET" >> "$GITHUB_ENV"
+
+      - name: Notarize and staple
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          xcrun notarytool submit "$NAME" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait --timeout 30m | tee notary.log
+          grep -q 'status: Accepted' notary.log
+          xcrun stapler staple "$NAME"
+          xcrun stapler validate "$NAME"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$NAME"
+
+      - name: Replace the asset with the stapled DMG
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api -X DELETE "repos/$REPO/releases/assets/$ASSET"
+          UP=$(gh api "repos/$REPO/releases/$REL" --jq .upload_url | sed 's/{.*}//')
+          gh api -X POST -H 'Content-Type: application/x-apple-diskimage' "$UP?name=$NAME" --input "$NAME" --jq .name
