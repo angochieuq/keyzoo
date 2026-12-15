@@ -158,6 +158,8 @@ const PAGES = {
     return `${report}<section class="hero" style="${bg(pond)}">
       <div class="row1"><button class="chip places" data-places aria-haspopup="dialog">${KZGlyph.icon('map',18)} Đổi vùng</button><div class="fmode">${['companion','manual','auto'].map(m=>`<button data-mode="${m}" aria-pressed="${m===s.fishingMode}">${m==='companion'?'Đồng hành':m==='manual'?'Tự câu':'Auto'}</button>`).join('')}</div></div>
       <div class="region-title">Vùng ${KZHarbor.no(pond)} · ${pond.name}</div>
+      ${TAURI ? (atPond ? `<button class="scene" data-scene="desk">${KZGlyph.icon('keyboard',20)} Đưa pet về bàn phím<small>${s.fishingMode === 'auto' ? 'Auto vẫn câu ngầm' : 'Dừng câu'}</small></button>`
+        : `<button class="scene go" data-scene="pond">${KZGlyph.icon('fish',20)} Cho pet ra hồ câu<small>${companion ? 'Bắt đầu Tự câu' : s.fishingMode === 'auto' ? 'Auto đang câu ngầm' : 'Canh phao trên hồ'}</small></button>`) : ''}
       <div class="mid2"><img class="lake" src="art/zoo/${lakeStyle}/${pond.id}.webp" alt=""><div style="flex:1;min-width:0"><div class="rs">Cần cấp ${s.rod} · ${companion?'Đã dừng câu':s.fishingMode==='auto'?KZG.catchCost(s)+' giây/con':'Canh phao trên hồ'}</div><div class="rn">${img(rod.img,"icon3d")} ${rod.name}</div>
         ${Object.keys(s.wear).length ? `<div class="wearing">${Object.values(s.wear).map(id => KZG.ACCS.find(a => a.id === id)).filter(Boolean).map(a => `<img src="${a.img}" alt="" title="${a.name}">`).join('')}</div>` : ''}<div class="rs"><i data-glyph="power"></i> Cá khủng ${pct(rod.big)} · <i data-glyph="moon"></i> treo ${KZG.awayHours(s)} giờ${perks(rod).length ? ' · ' + perks(rod).map(p => KZGlyph.icon(p[0],16)).join('') : ''}</div></div></div>${baitBar(s)}
       <div class="baglbl"><span>Giỏ cá${held?' · Bấm cá để xem':''}</span><span>${held}/${cap}${full ? ' · đầy rồi!' : ''}</span></div>
@@ -178,19 +180,19 @@ const PAGES = {
     const list = {
       rod: [rodCompare(s) + '<h3>Tất cả cần câu</h3>', KZG.ROD.map((r, i) => card(i >= s.rod + 1 ? 'lock' : '', img(r.img, 'tall'), r.name,
         `<i data-glyph="speed"></i> ×${r.speed} · <i data-glyph="market"></i> ${r.cap} · <i data-glyph="power"></i> ${pct(r.big)} · <i data-glyph="moon"></i> ${r.away}h${perks(r).length ? '<br>' + perks(r).map(p => KZGlyph.icon(p[0],16)).join(' ') : ''}`,
-        i < s.rod ? `<div class="state ok">✓ Đã có</div>` : i === s.rod ? buy('data-rodbuy', r.cost, s.coins >= r.cost) : lock('Mua cần trước'),
-        i === s.rod - 1 ? '<span class="tag use">Đang dùng</span>' : ''))],
+        i < s.rod ? `<div class="state ok">✓ Đã có</div>` : i === s.rod ? buy('data-rodbuy', r.cost, s.coins >= r.cost) : lock('Mua cần cấp ' + i + ' trước'),
+        `<span class="cnt">Cấp ${i + 1}</span>` + (i === s.rod - 1 ? '<span class="tag use">Đang dùng</span>' : '')))],
       bait: [`Mồi không bắt buộc: không mồi thú vẫn câu. Mỗi gói dùng ${uses} lần câu, mua xong tự gắn nếu đang không có mồi. Bấm “Dùng” để đổi.`, KZG.BAITS.map(b => s.level < b.lv ? card('lock', img(b.img), b.name, fxText(b), lock('Cấp ' + b.lv))
         : card('', img(b.img), b.name, fxText(b), `<div class="btns">${s.baits[b.id] && inUse !== b ? `<button class="buy alt" data-use="${b.id}">Dùng</button>` : ''}${buy(`data-bait="${b.id}"`, b.price, s.coins >= b.price)}</div>`,
           (inUse === b ? '<span class="tag use">Đang dùng</span>' : '') + (s.baits[b.id] ? `<span class="cnt">còn ${s.baits[b.id]} lần</span>` : '')))],
-      acc: [`Thú đeo mỗi chỗ một món: đầu, mặt, cổ, lưng. Mua xong tự đeo nếu chỗ đó còn trống. Bấm “Đeo” hoặc “Tháo” để đổi.`, KZG.ACCS.map(a => {
+      acc: [`Phụ kiện là đồ pet đeo: mỗi chỗ một món (đầu, mặt, cổ, lưng). Mua xong tự đeo nếu chỗ đó còn trống. Bấm “Đeo” hoặc “Tháo” ở đây, hoặc bấm <b>Tạo hình</b> trên hồ câu để xem pet đeo.`, KZG.ACCS.map(a => {
         const own = s.acc.includes(a.id), on = s.wear[a.slot] === a.id;
         return card((own || s.level >= a.lv ? '' : 'lock') + (on ? ' worn' : ''), img(a.img), a.name, a.say,
           own ? `<button class="buy ${on ? 'off' : 'alt'}" data-wear="${a.id}">${on ? 'Tháo ra' : 'Đeo'}</button>` : s.level < a.lv ? lock('Cấp ' + a.lv) : buy(`data-acc="${a.id}"`, a.price, s.coins >= a.price),
           `<span class="tag slot">${KZG.SLOTS[a.slot]}</span>${on ? '<span class="cnt">✓ Đang đeo</span>' : ''}`); })],
-      gear: [`Mua một lần, dùng mãi.`, KZG.GEAR.map(g => { const own = KZG.hasGear(s, g.id);
+      gear: [`Đồ nghề không cần gắn cho pet: mua xong là có tác dụng ngay và dùng mãi. Muốn pet đeo đồ, xem tab Phụ kiện.`, KZG.GEAR.map(g => { const own = KZG.hasGear(s, g.id);
         return card(own || s.level >= g.lv ? '' : 'lock', img(g.img), g.name, g.say,
-          own ? '<div class="state ok">✓ Đã có</div>' : s.level < g.lv ? lock('Cấp ' + g.lv) : buy(`data-gear="${g.id}"`, g.price, s.coins >= g.price)); })],
+          own ? '<div class="state ok">✓ Đang có tác dụng</div>' : s.level < g.lv ? lock('Cấp ' + g.lv) : buy(`data-gear="${g.id}"`, g.price, s.coins >= g.price)); })],
     }[shopTab];
     return `<div class="seg" role="tablist">${[['rod', 'Cần câu'], ['bait', 'Mồi câu'], ['gear', 'Đồ nghề'], ['acc', 'Phụ kiện']].map(([k, t]) =>
       `<button data-shop="${k}" role="tab" aria-selected="${shopTab === k}">${t}</button>`).join('')}</div>${shopTab === 'rod' ? list[0] : `<p class="note">${list[0]}</p>`}<div class="shop">${list[1].join('')}</div>`;
@@ -278,6 +280,7 @@ function showHub() {
 }
 $('eggs').onclick = () => { tab = 'play'; GAMES.egg(); };   // the egg counter opens the egg
 const TAURI=window.__TAURI__;
+let atPond=false;
 function applyStyle(s){
   const style=s.que_3d?'pets':'ink';
   if(companion===s.animal&&petStyle===style)return;
@@ -285,7 +288,8 @@ function applyStyle(s){
   if(!stop)showHub();
 }
 if(TAURI){
-  TAURI.core.invoke('get_settings').then(applyStyle);
+  TAURI.core.invoke('get_settings').then(s=>{atPond=!!s.fishing;applyStyle(s);if(!stop)showHub();});
+  TAURI.event.listen('fishing-mode',e=>{atPond=!!e.payload;if(!stop)showHub();});
   TAURI.event.listen('reload',e=>applyStyle(e.payload));
   TAURI.event.listen('show-rewards',()=>{if(!stop){tab='play';showHub();}});
 }
@@ -343,6 +347,13 @@ hub.addEventListener('click', e => {
   if(mode){
     if(TAURI)KZBuddy.choose(mode);else change(s=>KZG.setMode(s,mode));
     showHub();
+    return;
+  }
+  const scene=e.target.closest('[data-scene]')?.dataset.scene;
+  if(scene){
+    const m=KZG.load(localStorage).fishingMode;
+    if(scene==='desk')KZBuddy.choose(m==='auto'?'auto':'companion',true);
+    else KZBuddy.choose(m==='companion'?'manual':m);
     return;
   }
   if(e.target.closest('[data-buddy]'))return TAURI?.core.invoke('show_buddy');

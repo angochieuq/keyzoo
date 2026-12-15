@@ -216,6 +216,9 @@ function placeBubble(){
 // The desktop window is the only writer of activity counts and daily rewards.
 const buddyLink=document.getElementById('buddyLink');
 buddyLink.onclick=()=>invoke('show_buddy');
+// the way back from the keyboard to the pond; companion mode starts hand fishing there
+const toPond=document.getElementById('toPond');
+toPond.onclick=()=>{const m=KZG.load(localStorage).fishingMode;KZBuddy.choose(m==='companion'?'manual':m);};
 let lastTouch=0,clockAt=Date.now(),lastMode;
 function updateActivity(s){
   const mode=s.fishingMode;
@@ -229,7 +232,7 @@ function updateActivity(s){
   }
   const text='Cấp pet '+KZBuddy.awarded(s,cur.id).level;
   if(buddyLink.lastChild.textContent!==text)buddyLink.lastChild.textContent=text;
-  buddyLink.hidden=fishing||!!alertKey;
+  buddyLink.hidden=toPond.hidden=fishing||!!alertKey;
   bagHelp.hidden=mode!=='auto'||fishing||!!alertKey||KZG.held(s)<KZG.bagCap(s)||KZG.ROD[s.rod-1].sellFee!==null;
 }
 function notifyBuddy(s,reward){
@@ -336,7 +339,7 @@ let mouse=null;
 let ignoring=false;
 function hitTest([rx,ry]){
   const el=document.elementFromPoint(rx,ry);
-  const over=!!(el&&el.closest&&(el.closest('.card,#bagHelp,#buddyLink,.kz-award button')||(KZQue.active&&KZQue.hit(rx,ry))));
+  const over=!!(el&&el.closest&&(el.closest('.card,#bagHelp,#deskBar button,.kz-award button')||(KZQue.active&&KZQue.hit(rx,ry))));
   if(over===ignoring){ignoring=!over;win.setIgnoreCursorEvents(ignoring).catch(()=>{});}
 }
 

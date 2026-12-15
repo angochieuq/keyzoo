@@ -4,7 +4,7 @@ const KZHarbor=(()=>{
   const no=p=>String(p.tier+1).padStart(2,'0');
   function missing(s,p){
     const g=KZG.pondGate(s,p.id);
-    return [g.okLv?'':'Cấp '+s.level+'/'+p.lv,g.okRod?'':'Cần '+s.rod+'/'+p.rod,
+    return [g.okLv?'':'Cần cấp người chơi '+p.lv+' (đang '+s.level+')',g.okRod?'':'Cần câu cấp '+p.rod+' (đang '+s.rod+')',
       g.okDex?'':s.seen.length+'/'+p.dex+' loài'].filter(Boolean).join(' · ');
   }
   function regions({maps,visit,preview}){
@@ -20,7 +20,7 @@ const KZHarbor=(()=>{
       current=key;
       const focus=document.activeElement?.dataset?.destination;
       const y=list.scrollTop;
-      el.querySelector('.maphead span').textContent='Cấp '+s.level+' · Cần '+s.rod+' · '+s.seen.length+' loài';
+      el.querySelector('.maphead span').textContent='Cấp '+s.level+' · Cần câu cấp '+s.rod+' · '+s.seen.length+' loài';
       list.innerHTML=KZG.PONDS.map(p=>{
         const here=p.id===s.pond, req=missing(s,p),j=KZG.journal(s,p.id);
         return `<button data-destination="${p.id}" data-access="${here?'here':req?'locked':'open'}" aria-pressed="${here}">

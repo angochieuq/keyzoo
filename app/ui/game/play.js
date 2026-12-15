@@ -53,7 +53,7 @@ function round(id,title){
     stage.innerHTML=`<div class="mid result">
       ${prize?artIcon('prize/'+prize.id,111):gift?artIcon('bait/'+gift.bait.id,103):artIcon(petStyle+'/'+companion,103)}
       ${prize?'<b class="rewardName '+prize.rarity+'">'+prize.name+' · '+RN[prize.rarity]+'</b>':''}
-      <b>${gift?'+'+gift.uses+' lượt '+gift.bait.name:'Chưa kiếm được mồi'}</b>
+      ${prize?'<span>Đồ sưu tầm, không phải mồi câu. Giữ làm kỷ niệm hoặc bán lấy xu.</span>':`<b>${gift?'+'+gift.uses+' lượt '+gift.bait.name:'Chưa kiếm được mồi'}</b>`}
       ${prize?`<button data-collection="${prize.id}">Xem đồ sưu tầm và bán ›</button>`:`<span>${summary}${coins?' · '+coin+' +'+coins+' xu':''}</span>`}
       ${gift?'<button id="equip">Gắn mồi và về hồ</button>':''}
       <button id="again">${id==='egg'?'Trứng tiếp theo':'Chơi lại'}</button></div>`;
@@ -306,8 +306,8 @@ const GAMES={
         text.textContent='Mở ra nào!';
         sparkle(nest);
       });
-      // Commit the egg and bait together, only once the shell opens.
-      g.after(2150,()=>g.finish(15,'Đã cất vào bộ sưu tập',()=>0));
+      // Commit the egg only once the shell opens. An egg holds a keepsake, never bait: 0 points.
+      g.after(2150,()=>g.finish(0,'Đã cất vào bộ sưu tập',()=>0));
     });
   },
   rps(){

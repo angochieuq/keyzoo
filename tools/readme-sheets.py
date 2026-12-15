@@ -114,7 +114,7 @@ sheet('can-cau', '10 cần câu', 'Cần tốt hơn chứa nhiều cá hơn, câ
       [{'cols': 5, 'items': [{'img': f"rods/{os.path.basename(r['img'])}", 'name': r['name'],
                               'sub': ['Có sẵn' if not r['cost'] else money(r['cost']), f"Chứa {r['cap']} con · nhanh ×{r['speed']}"]} for r in rods]}])
 
-sheet('moi-do-nghe', 'Mồi câu và đồ nghề', 'Mua ở cửa hàng khi đủ cấp. Đồ nghề hiện luôn trong cảnh câu.',
+sheet('moi-do-nghe', 'Mồi câu và đồ nghề', 'Mua ở cửa hàng khi đủ cấp. Đồ nghề có tác dụng ngay khi mua, không cần gắn.',
       [{'title': f"{len(cat['BAITS'])} loại mồi", 'cols': 11, 'items': [{'img': f"bait/{b['id']}.webp", 'name': b['name'], 'sub': f"Cấp {b['lv']} · {b['price']} xu"} for b in cat['BAITS']]},
        {'title': f"{len(cat['GEAR'])} món đồ nghề", 'cols': 9, 'items': [{'img': f"gear/{g['id']}.webp", 'name': g['name'], 'sub': [f"Cấp {g['lv']} · {money(g['price'])}", g['say']]} for g in cat['GEAR']]}])
 
@@ -122,6 +122,6 @@ slots = cat['SLOTS']
 accs = cat['ACCS']
 psec = [{'title': f"Phụ kiện · {slots[s]}", 'note': f"{sum(a['slot'] == s for a in accs)} món", 'cols': 11,
          'items': [{'img': f"acc/{a['id']}.webp", 'name': a['name'], 'sub': [f"Cấp {a['lv']} · {money(a['price'])}", a['say']]} for a in accs if a['slot'] == s]} for s in slots]
-psec.append({'title': 'Đồ từ trứng', 'note': f"{len(cat['ITEMS'])} món, bán lấy xu hoặc đeo cho pet", 'cols': 13,
+psec.append({'title': 'Đồ từ trứng', 'note': f"{len(cat['ITEMS'])} món, đồ sưu tầm, bán lấy xu", 'cols': 13,
              'items': [{'img': f"prize/{a['id']}.webp", 'name': a['name']} for a in cat['ITEMS']]})
 sheet('phu-kien', f"{len(accs)} phụ kiện và {len(cat['ITEMS'])} món từ trứng", 'Đeo cho pet trong Tạo hình. Nhiều món tăng tỉ lệ câu cá.', psec)

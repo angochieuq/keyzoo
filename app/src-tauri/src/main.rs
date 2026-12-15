@@ -450,14 +450,16 @@ fn open_game(app: &AppHandle, rewards: bool) {
         .inner_size(480.0, 560.0)
         .resizable(false)
         .center();
-    // a side panel: full screen height against the left or right edge, on the side away from the pet so it never covers it
+    // a side panel: up to the screen height against the left or right edge, on the side away from the pet so it never covers it
     let pet = app.get_webview_window("main");
     if let Some(m) = pet.as_ref().and_then(|w| w.current_monitor().ok().flatten()).or_else(|| app.primary_monitor().ok().flatten()) {
         let (wa, sf) = (m.work_area(), m.scale_factor());
         let (x0, y0, ww, wh) = (wa.position.x as f64 / sf, wa.position.y as f64 / sf, wa.size.width as f64 / sf, wa.size.height as f64 / sf);
         let pet_x = pet.and_then(|w| Some(w.outer_position().ok()?.x as f64 / sf + w.outer_size().ok()?.width as f64 / sf / 2.0)).unwrap_or(x0 + ww);
         let x = if pet_x > x0 + ww / 2.0 { x0 } else { x0 + ww - 480.0 };
-        b = b.inner_size(480.0, (wh - 40.0).max(480.0)).position(x, y0); // 40: title bar and frame
+        // tall portrait (9:16) screens: cap the height and centre it instead of a 1900 px strip
+        let h = (wh - 40.0).min(900.0).max(480.0); // 40: title bar and frame
+        b = b.inner_size(480.0, h).position(x, y0 + ((wh - 40.0 - h) / 2.0).max(0.0));
     }
     if let Err(e) = b.build() {
         eprintln!("game window: {e}");

@@ -117,9 +117,10 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
 .fx .pop{animation:pop .8s ease-out forwards}
 @keyframes pop{0%{transform:translate(0,4px) scale(.4);opacity:0}15%{transform:translate(0,-4px) scale(1.12);opacity:1}35%{transform:translate(0,-8px) scale(1)}100%{transform:translate(var(--dx),-30px) scale(.9);opacity:0}}
 @keyframes fx{from{opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(var(--s,1.6));opacity:0}}
-#buddyLink{position:fixed;top:7%;left:50%;translate:-50% 0;border-radius:22px;color:#174d43;background:#fff6dd;border:1px solid #d7ba80;display:flex;align-items:center;gap:5px;padding:5px 10px;font:700 clamp(10px,4vw,15px) "Segoe UI",sans-serif;cursor:pointer;z-index:3;opacity:0;transition:opacity .16s;box-shadow:0 2px #4433221c}
-#buddyLink[hidden],body:has(#bubble.show,.kz-award) #buddyLink{display:none}
-body:hover #buddyLink,#buddyLink:focus-visible{opacity:1}
+#deskBar{position:fixed;top:7%;left:50%;translate:-50% 0;display:flex;gap:6px;z-index:3;opacity:0;transition:opacity .16s}
+#deskBar button{border-radius:22px;color:#174d43;background:#fff6dd;border:1px solid #d7ba80;display:flex;align-items:center;gap:5px;padding:5px 10px;font:700 clamp(10px,4vw,15px) "Segoe UI",sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 2px #4433221c}
+#deskBar button[hidden],body:has(#bubble.show,.kz-award) #deskBar{display:none}
+body:hover #deskBar,#deskBar:focus-within{opacity:1}
 </style>
 <link rel="stylesheet" href="game/harbor.css"></head>
 <body>
@@ -129,7 +130,7 @@ body:hover #buddyLink,#buddyLink:focus-visible{opacity:1}
   <div class="act"><button type="button" id="asnooze"></button><button type="button" class="ok" id="adone"></button></div>
 </div>
 <div id="pet"></div>
-<button id="buddyLink" hidden title="Đồng hành và nhiệm vụ" aria-label="Đồng hành và nhiệm vụ"><i data-glyph="bond" data-px="18"></i><span></span></button>
+<div id="deskBar"><button id="buddyLink" hidden title="Đồng hành và nhiệm vụ" aria-label="Đồng hành và nhiệm vụ"><i data-glyph="bond" data-px="18"></i><span></span></button><button id="toPond" hidden title="Cho pet ra hồ câu cá"><i data-glyph="fish" data-px="18"></i><span>Ra hồ câu</span></button></div>
 <button id="bagHelp" hidden>Giỏ đầy · Mở giỏ bán cá ›</button>
 <!-- double-click whip: two lashes, each with its own "CHÁT!" burst (animated by class "go") -->
 <svg id="whip" viewBox="0 0 300 360" preserveAspectRatio="none" aria-hidden="true">

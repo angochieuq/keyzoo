@@ -1,6 +1,6 @@
 [package]
 name = "keyzoo"
-version = "3.0.0"
+version = "3.0.1"
 description = "KeyZoo - so thu ban phim"
 edition = "2021"
 

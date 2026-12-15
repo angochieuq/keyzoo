@@ -13,7 +13,7 @@ function welcomeV3(settings,closet){
     const pages=[
       {title:'Pet của bạn đã sẵn sàng',image:illustration(settings.que_3d?'pets':'ink',settings.animal),
         text:'Trong <b>Tạo hình</b>, bạn có thể chọn biểu cảm và phụ kiện riêng cho từng pet. Đổi giữa 2D và 3D vẫn giữ bộ đồ đã chọn. Pet chỉ cất tiếng chào khi bạn đổi nhân vật.',
-        note:'Cấp '+s.level+' · Cần '+s.rod+' · '+s.coins.toLocaleString('vi-VN')+' xu · '+s.seen.length+' loài',
+        note:'Cấp '+s.level+' · Cần câu cấp '+s.rod+' · '+s.coins.toLocaleString('vi-VN')+' xu · '+s.seen.length+' loài',
         alt:'Thử tạo hình'},
       {title:'Đổi vùng ngay trên hồ',image:illustration(art,next.id),
         text:'Bạn đang ở <b>'+here.name+'</b>. Bấm <b>Đổi vùng</b> rồi chọn <b>Đến câu</b>. Nếu vùng còn khóa, bạn vẫn có thể xem thử cảnh trong 18 giây.',
