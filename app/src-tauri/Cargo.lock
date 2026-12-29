@@ -1933,10 +1933,12 @@ dependencies = [
 
 [[package]]
 name = "keyzoo"
-version = "3.0.1"
+version = "3.1.0"
 dependencies = [
  "device_query",
+ "gtk",
  "macos-accessibility-client",
+ "objc2",
  "serde",
  "serde_json",
  "sha2",

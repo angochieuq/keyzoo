@@ -83,7 +83,7 @@ function play(name,vol=.55,rate=1){
 /* ---- generated sounds (Web Audio, no recordings) ----
    used for the per-key sound packs (menu "Tiếng gõ phím") and the reminder chime.
    p = pitch factor, so repeated key sounds vary a little */
-let soundKind='kb',noise=null;
+let soundKind='kb',noise=null,mouseZoo=false; // mouseZoo: the pointer pet makes the mouse's sounds itself
 function synth(name,vol=1,p=1){
   if(!actx)return;
   wakeAudio();
@@ -327,7 +327,7 @@ function press(code,btn){
   if(!els)return;
   if(!fishing)KZQue.press(code);
   const k=KMAP[code]||LETTERS[Math.floor(Math.random()*LETTERS.length)];
-  setTimeout(()=>{clickFor(code);keyPopup(k,code,btn);},cur.hoof?70:cur.peck?60:30);
+  setTimeout(()=>{if(code!=='Mouse'||!mouseZoo)clickFor(code);keyPopup(k,code,btn);},cur.hoof?70:cur.peck?60:30);
   if(code==='Mouse'){awake();return;} // moods and effects are for typing
   (cur.fx?cur.fx(k):[]).forEach(f=>effect(f,k));
   mood(code);
@@ -448,7 +448,7 @@ let remJson='';
 function applySettings(s){
   queEnabled=!!s.que_3d;
   fishing=!!s.fishing;
-  soundKind=s.sound_kind||'kb';soundOn=soundKind!=='off';popupsOn=s.popups!==false;
+  soundKind=s.sound_kind||'kb';soundOn=soundKind!=='off';mouseZoo=!!(s.cursor_pet&&s.cursor_sound);popupsOn=s.popups!==false;
   me={name:s.name||'',call:s.call||'bạn',self:s.selfcall||'',kb:s.kb||'',kb_layout:s.kb_layout,collar:s.collar||'',pets:s.pets||{},furs:s.furs||{},gender:s.gender||'',persona:s.persona||'',voice:s.voice||'sass'};
   if(soundKind==='off'||me.voice==='off')stopVoice();
   layoutKeys(s.kb_layout,s.flip);

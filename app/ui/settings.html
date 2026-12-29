@@ -94,6 +94,7 @@ input:focus,select:focus{border-color:#f2a356}
     <button data-panel="style"><i data-glyph="dress"></i>Tạo hình</button>
     <button data-panel="profile"><i data-glyph="book"></i>Hồ sơ</button>
     <button data-panel="buddy"><i data-glyph="bond"></i>Đồng hành</button>
+    <button data-panel="mouse"><i data-glyph="paw"></i>MouseZoo</button>
     <button data-panel="prefs"><i data-glyph="sliders"></i>Tùy chọn</button>
   </nav>
   <main id="scroll">
@@ -159,6 +160,14 @@ input:focus,select:focus{border-color:#f2a356}
     <label class="tog"><input type="checkbox" data-o="flip"><span>Quay bàn phím và chuột về phía thú cưng</span></label>
     <label class="tog"><input type="checkbox" data-o="popups"><span>Hiện chữ khi gõ và khi bấm chuột</span></label>
     <label class="tog"><input type="checkbox" data-o="top"><span>Luôn nằm trên cùng</span></label></div></section>
+  <section data-pane="mouse" hidden><h2>MouseZoo</h2>
+    <div class="lb">Thú đi cùng con chuột. Mọi lựa chọn ở đây là của riêng MouseZoo, không đổi thú ở bàn phím.</div>
+    <div class="lb">Kiểu hoạt động</div><div class="chips" id="cursor_mode" role="group" aria-label="Kiểu hoạt động"></div>
+    <div class="note" id="cursorNote" aria-live="polite"></div>
+    <div class="lb">Cỡ</div><div class="row"><input type="range" id="cursor_scale" min="50" max="200" step="10" aria-label="Cỡ thú con trỏ" style="flex:1"><output id="scaleValue" for="cursor_scale"></output></div>
+    <div class="lb">Kiểu vẽ</div><div class="chips" id="cursor_solid" role="group" aria-label="Kiểu vẽ"></div>
+    <div class="lb">Tiếng kêu</div><div class="chips" id="cursor_sound" role="group" aria-label="Tiếng kêu"></div>
+    <div class="lb">Chọn thú</div><div class="pk" id="cursor_animal" role="group" aria-label="Chọn thú con trỏ"></div></section>
   <section data-pane="prefs" hidden><div class="row soundRow"><h2>Tiếng gõ phím</h2>
     <button type="button" class="try" id="hear"><i data-glyph="try"></i>Nghe thử</button></div>
     <div id="sound"></div>
@@ -193,6 +202,7 @@ input:focus,select:focus{border-color:#f2a356}
 <script src="que/desktop.js"></script>
 <script src="que/closet.js"></script>
 <script src="que/buddy.js"></script>
+<script src="que/pointer-tour.js"></script>
 <script src="que/welcome.js"></script>
 <script>
 (()=>{ // own scope: zodiac.js already owns short global names (S, A, …)
@@ -202,6 +212,10 @@ const KBC=['','#f2a356','#e8463a','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c8
 const FUR=['','#f6f2ef','#cbc5d8','#f3a550','#c58b5b','#f8bfcc','#c9b8f5','#9fd0f5','#9fe0b4','#f6dc6a','rainbow'];
 const COLLAR=['','#f39bb2','#b48cf2','#5b8def','#4fb8c9','#66c845','#f2c14e','#3a3550','#ffffff','rainbow'];
 const SEVEN='linear-gradient(135deg,#e8463a,#f2903a,#f2c94e,#5cc45a,#4aa3e8,#4a5fd0,#9a5fd6)';
+/* the pointer pet: swapping the system arrow only works on Windows */
+const MODES=[['off','Tắt'],['follow','Đi theo con chuột'],...(/Windows/.test(navigator.userAgent)?[['replace','Thay con chuột']]:[])];
+const MODE_NOTES={off:'Đang tắt. Chọn một kiểu để bật.',follow:'Mũi tên vẫn còn, pet chạy theo sau.',
+  replace:'Mũi tên thành một chấm tròn, pet chạy theo sau chấm. Chấm màu cam là chỗ có liên kết. Khi gõ chữ hoặc kéo giãn cửa sổ, con trỏ của Windows vẫn hiện. Tắt KeyZoo là mũi tên trở lại.'};
 const SIZES=[['s','Nhỏ'],['m','Vừa'],['l','Lớn']],KBS2=[['65','65% (gọn)'],['108','108 phím (đầy đủ)']];
 function paintSounds(selected){
   const wrap=$('sound');
@@ -240,7 +254,7 @@ function preview(){
   const three=!!S.que_3d;
   $('orbit').hidden=!three;
   document.body.classList.add('zoo');
-  for(const image of document.querySelectorAll('.pk img')){
+  for(const image of document.querySelectorAll('.pk [data-a] img')){
     const src='art/zoo/'+(three?'pets':'ink')+'/'+image.parentNode.dataset.a+'.webp';
     if(image.getAttribute('src')!==src)image.src=src;
   }
@@ -257,11 +271,17 @@ function paint(){
   group('fur',FUR,S.furs[a.id]||'');group('kbc',KBC,S.kb||'');group('collar',COLLAR,S.collar||'');
   group('gender',[['','Không'],...KZX.genders.map(g=>[g.id,g.label])],S.gender||'');
   group('persona',[['','Mặc định'],...KZX.personas.map(p=>[p.id,p.label])],S.persona||'');
-  group('voice',[['off','Tắt'],['call','Tiếng kêu'],['sass','Câu đanh đá']],S.voice||'sass');group('size',SIZES,S.size);group('kb',KBS2,S.kb_layout);paintSounds(S.sound_kind);
+  group('voice',[['off','Tắt'],['call','Tiếng kêu'],['sass','Câu đanh đá']],S.voice||'sass');group('size',SIZES,S.size);group('kb',KBS2,S.kb_layout);
+  const mode=!S.cursor_pet?'off':S.cursor_replace?'replace':'follow';group('cursor_mode',MODES,mode);$('cursorNote').textContent=MODE_NOTES[mode];$('cursor_scale').value=S.cursor_scale;$('scaleValue').textContent=S.cursor_scale+'%';group('cursor_solid',[['0','2D nhãn dán'],['1','3D']],S.cursor_solid?'1':'0');
+  group('cursor_sound',[['1','Bật'],['0','Tắt']],S.cursor_sound?'1':'0');
+  for(const b of $('cursor_animal').children){b.setAttribute('aria-pressed',b.dataset.v===mouseAnimal());b.firstChild.src='art/zoo/'+(S.cursor_solid?'pets':'ink')+'/'+b.dataset.v+'.webp';}
+  paintSounds(S.sound_kind);
   for(const c of document.querySelectorAll('[data-o]'))c.checked=c.dataset.o==='auto'?auto:!!S[{full:'full_body',top:'on_top'}[c.dataset.o]||c.dataset.o];
   $('pn').placeholder=a.name;if(document.activeElement!==$('pn'))$('pn').value=S.pets[a.id]||'';
   preview();
 }
+/* the pointer pet's own animal; until one is chosen, the keyboard's (AQ has no pointer drawing: a panda) */
+const mouseAnimal=()=>{const id=S.cursor_animal||S.animal;return id==='aq'?'panda':id;};
 const opt=(key,value)=>invoke('set_option',{key,value:String(value)});
 let pt;const saveProfile=()=>{clearTimeout(pt);pt=setTimeout(()=>invoke('save_profile',{name:S.name,call:S.call,selfcall:S.selfcall,kb:S.kb,collar:S.collar,
   animal:S.animal,pet:S.pets[S.animal]||'',fur:S.furs[S.animal]||''}),250);};
@@ -282,6 +302,9 @@ document.addEventListener('click',e=>{
   else if(g){const k=g.dataset.g,v=g.dataset.v;
     if(k==='size'){S.size=v;opt('size',v);}else if(k==='kb'){S.kb_layout=v;opt('kb',v);}else if(k==='sound'){S.sound_kind=v;opt('sound',v);}
     else if(k==='gender'||k==='persona'||k==='voice'){S[k]=v;opt(k,v);}
+    else if(k==='cursor_mode'){S.cursor_pet=v!=='off';S.cursor_replace=v==='replace';if(S.cursor_pet&&!S.cursor_animal)S.cursor_animal=S.animal;opt(k,v);}
+    else if(k==='cursor_solid'||k==='cursor_sound'){S[k]=v==='1';opt(k,v);}
+    else if(k==='cursor_animal'){S[k]=v;opt(k,v);}
     else{if(k==='call'){S.call=v;$('callx').value='';}else if(k==='selfc'){S.selfcall=v;$('selfx').value='';}else if(k==='fur')S.furs[S.animal]=v;else if(k==='kbc')S.kb=v;else S.collar=v;saveProfile();}
     paint();}
 });
@@ -294,6 +317,7 @@ document.addEventListener('change',e=>{
   else if(e.target.dataset.ne){S.remind.more[+e.target.dataset.ne].every=+e.target.value;saveRemind();}
   else if(e.target.id==='wend'){S.remind.work_end=e.target.value;saveRemind();}
 });
+$('cursor_scale').oninput=e=>{S.cursor_scale=+e.target.value;$('scaleValue').textContent=S.cursor_scale+'%';opt('cursor_scale',S.cursor_scale);};
 /* the colour wheel: live while dragging in the picker */
 document.addEventListener('input',e=>{const k=e.target.dataset.w;
   if(e.target.dataset.nt){S.remind.more[+e.target.dataset.nt].text=e.target.value;saveRemind();return;}
@@ -322,6 +346,7 @@ $('upd').addEventListener('click',()=>{invoke('check_update_now');$('upd').textC
   layoutKeys('65',false);setFull(false);
   A.forEach((a,i)=>$(i<12?'pk1':'pk2').insertAdjacentHTML('beforeend',
     `<button type="button" data-a="${a.id}" title="${a.howLong}"><img src="art/zoo/pets/${a.id}.webp" alt="">${a.name}</button>`));
+  $('cursor_animal').innerHTML=A.filter(a=>a.id!=='aq').map(a=>`<button type="button" data-g="cursor_animal" data-v="${a.id}"><img alt="">${a.name}</button>`).join('');
   for(const s of document.querySelectorAll('select[data-r]')){const v=S.remind[s.dataset.r],o=EVERY.includes(v)?EVERY:[...EVERY,v].sort((a,b)=>a-b);
     s.innerHTML=o.map(m=>`<option value="${m}"${m===v?' selected':''}>${m?'Mỗi '+m+' phút':'Tắt'}</option>`).join('');}
   $('nm').value=S.name||'';$('callx').value=CALLS.includes(S.call)?'':S.call;$('selfx').value=SELF.includes(S.selfcall||'')?'':S.selfcall;$('rtext').value=S.remind.text||'';$('wend').value=S.remind.work_end||'';

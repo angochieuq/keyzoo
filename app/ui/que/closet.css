@@ -172,3 +172,19 @@ input[type=text],input[type=time],select{border:1px solid #c7d0c4;background:whi
  #gifts button{padding:6px;grid-template-columns:33px 1fr}
  #gifts :is(svg,canvas){max-width:31px;max-height:31px}
 }
+/* the guide that rings real controls (pointer-tour.js); the shade lets clicks through to them */
+#pointerTour .ring{position:fixed;z-index:50;border-radius:16px;box-shadow:0 0 0 3px #ffda80,0 0 0 200vmax #072d2d8c;pointer-events:none;transition:left .22s,top .22s,width .22s,height .22s}
+#cursor_mode,#cursor_scale,#cursor_solid,#cursor_animal button{scroll-margin-top:44px}
+#pointerTour .coach{position:fixed;z-index:51;width:min(370px,calc(100vw - 24px));background:#fffcf3;color:#213e38;border-radius:18px;padding:16px 18px;box-shadow:0 14px 50px #0d30394a}
+.coach small{font-size:13px;font-weight:700;color:#176953}
+.coach h2{font-size:19px;margin:3px 0 7px;color:#183d36}
+.coach p{font-size:14px;line-height:1.55;margin:0 0 12px}
+.coach div{display:flex;align-items:center;gap:6px}
+.coach span{flex:1}
+.coach button{font-size:14px;border:0;border-radius:13px;padding:9px 14px;background:transparent;color:#18584b}
+.coach button:hover{background:#bee4ce}
+.coach button[hidden]{display:none}
+.coach [data-coach=next]{background:#146452;color:white}
+.coach [data-coach=next]:hover{background:#087964}
+@media(prefers-reduced-motion:reduce){#pointerTour .ring{transition:none}}
+#cursor_scale{accent-color:#146452}

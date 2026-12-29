@@ -5,7 +5,8 @@
     "main",
     "settings",
     "game",
-    "pond"
+    "pond",
+    "cursor*"
   ],
   "permissions": [
     "core:default",

@@ -160,12 +160,25 @@ struct Settings {
     asked: bool,
     /// Set after the upgrade guide is actually displayed, or at first install.
     tour_v3: bool,
+    /// the same for the guide to the pointer pet
+    tour_pointer: bool,
     /// the pet is out fishing in its pond window instead of at the keyboard; kept across restarts
     fishing: bool,
     /// Saved under its original key for compatibility. Both styles use the new pond.
     que_3d: bool,
     /// the pond window's size (logical px) after the user resized it; None = the default size
     pond_size: Option<(f64, f64)>,
+    /// the pet also walks with the mouse pointer (windows "cursor1", "cursor2"…)
+    cursor_pet: bool,
+    /// the pointer itself is a small dot instead of the arrow; the pet walks behind it all the same (Windows only)
+    cursor_replace: bool,
+    /// drawn as solid 3D instead of a flat sticker
+    cursor_solid: bool,
+    /// its size in percent
+    cursor_scale: u32,
+    /// MouseZoo has its own animal and sound switch. "" = never chosen: the keyboard's animal, kept when it is switched on
+    cursor_animal: String,
+    cursor_sound: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -193,9 +206,16 @@ impl Default for Settings {
             voice: "sass".into(),
             asked: false,
             tour_v3: false,
+            tour_pointer: false,
             fishing: false,
             que_3d: false,
             pond_size: None,
+            cursor_pet: false,
+            cursor_replace: false,
+            cursor_solid: false,
+            cursor_scale: 100,
+            cursor_animal: String::new(),
+            cursor_sound: true,
         }
     }
 }
@@ -323,8 +343,10 @@ fn set_option(app: AppHandle, key: String, value: String) {
     let Some(win) = app.get_webview_window("main") else { return };
     let st = app.state::<AppState>();
     let on = value == "1";
-    if key == "tour_v3" && on {
-        st.settings.lock().unwrap().tour_v3 = true;
+    if matches!(key.as_str(), "tour_v3" | "tour_pointer") && on {
+        let mut s = st.settings.lock().unwrap();
+        if key == "tour_v3" { s.tour_v3 = true } else { s.tour_pointer = true }
+        drop(s);
         st.save();
         return;
     }
@@ -346,6 +368,20 @@ fn set_option(app: AppHandle, key: String, value: String) {
                 _ => s.persona = value,
             },
             "voice" if matches!(value.as_str(), "off" | "call" | "sass") => s.voice = value,
+            "cursor_mode" if matches!(value.as_str(), "off" | "follow") || (cfg!(windows) && value == "replace") => {
+                s.cursor_pet = value != "off";
+                s.cursor_replace = value == "replace";
+                if s.cursor_pet && s.cursor_animal.is_empty() {
+                    s.cursor_animal = s.animal.clone();
+                }
+            }
+            "cursor_animal" if ANIMALS.iter().any(|a| a.0 == value) => s.cursor_animal = value,
+            "cursor_sound" => s.cursor_sound = on,
+            "cursor_solid" => s.cursor_solid = on,
+            "cursor_scale" => match value.parse() {
+                Ok(v @ 50..=200) => s.cursor_scale = v,
+                _ => return,
+            },
             "que_3d" => s.que_3d = on,
             "flip" => s.flip = on,
             "popups" => s.popups = on,
@@ -375,7 +411,331 @@ fn set_option(app: AppHandle, key: String, value: String) {
             let _ = pond.eval(format!("location.replace('/{}?pet='+encodeURIComponent({pet}))", pond_page(&s)));
         }
     }
+    if key.starts_with("cursor_") {
+        KEEP_SETTINGS_UP.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    if key == "cursor_mode" {
+        // a command runs on the main thread, and a window cannot be made from there
+        let handle = app.clone();
+        std::thread::spawn(move || set_cursor_pet(&handle));
+    }
+    if key.starts_with("cursor_") && key != "cursor_mode" {
+        let look = cursor_look(&st.settings.lock().unwrap());
+        emit_pets(&app, "pet-look", look);
+    }
     push(&app);
+}
+
+/// what the pointer pet's page draws; nothing here depends on the keyboard pet's choices
+fn cursor_look(s: &Settings) -> serde_json::Value {
+    let animal = if s.cursor_animal.is_empty() { &s.animal } else { &s.cursor_animal };
+    serde_json::json!({ "animal": animal, "sound": s.cursor_sound, "solid": s.cursor_solid, "scale": s.cursor_scale as f64 / 100.0 })
+}
+
+/// A see-through pointer-pet window and the screen it covers (physical px)
+#[derive(Clone)]
+struct PetScreen {
+    label: String,
+    area: ScreenArea,
+    /// where the window really is: macOS keeps it below the menu bar, a Linux panel may push it too
+    origin: (f64, f64),
+}
+/// x, y, width, height (physical px), scale
+type ScreenArea = (f64, f64, f64, f64, f64);
+static PET_SCREENS: Mutex<Vec<PetScreen>> = Mutex::new(Vec::new());
+
+fn pet_screens() -> Vec<PetScreen> {
+    PET_SCREENS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+fn screens(app: &AppHandle) -> Vec<ScreenArea> {
+    let all = app.available_monitors().unwrap_or_default();
+    all.iter().map(|m| (m.position().x as f64, m.position().y as f64, m.size().width as f64, m.size().height as f64, m.scale_factor())).collect()
+}
+
+/// The window's own place on the desktop; `area`'s corner while that is unknown.
+fn origin(w: &tauri::WebviewWindow, area: ScreenArea) -> (f64, f64) {
+    w.inner_position().map_or((area.0, area.1), |p| (p.x as f64, p.y as f64))
+}
+
+fn emit_pets(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
+    for s in pet_screens() {
+        let _ = app.emit_to(s.label.as_str(), event, payload.clone());
+    }
+}
+
+/// The pointer pet: one see-through window over each screen. They stay put, and each draws the part of the pet that is
+/// on its screen, so the pet walks across the border in one piece whatever the two scales are. (One window moved from
+/// screen to screen was late and had the wrong size for a moment.) Every click passes through and they never take the
+/// focus. Brings the windows and the system arrow in line with the settings and with the screens there are now.
+fn set_cursor_pet(app: &AppHandle) {
+    static BUSY: Mutex<u32> = Mutex::new(0);
+    let mut made = BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    let (on, replace, look) = {
+        let st = app.state::<AppState>();
+        let s = st.settings.lock().unwrap();
+        (s.cursor_pet, s.cursor_replace, cursor_look(&s))
+    };
+    #[cfg(windows)]
+    key_hook::PET.store(on, std::sync::atomic::Ordering::Relaxed);
+    let want = if on { screens(app) } else { Vec::new() };
+    let old = pet_screens();
+    if old.iter().map(|s| s.area).collect::<Vec<_>>() != want {
+        *PET_SCREENS.lock().unwrap_or_else(|e| e.into_inner()) = Vec::new();
+        for s in old {
+            if let Some(w) = app.get_webview_window(&s.label) {
+                let _ = w.close();
+            }
+        }
+        let args = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()).unwrap_or_default();
+        for area in want {
+            *made += 1; // a closed window keeps its label for a moment
+            let label = format!("cursor{}", *made);
+            let window = tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::App("cursor/index.html".into()))
+                .additional_browser_args(&args)
+                .initialization_script(format!("window.KZ_CURSOR={look};"))
+                .title("KeyZoo – thú con trỏ")
+                .transparent(true)
+                .decorations(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .shadow(false)
+                .focused(false)
+                .focusable(false)
+                .build();
+            match window {
+                Ok(w) => {
+                    let _ = w.set_ignore_cursor_events(true);
+                    cover(&w, area);
+                    PET_SCREENS.lock().unwrap_or_else(|e| e.into_inner()).push(PetScreen { label, area, origin: origin(&w, area) });
+                }
+                Err(e) => eprintln!("cursor window: {e}"),
+            }
+        }
+    }
+    // no pet: keep the arrow
+    #[cfg(windows)]
+    pointer::dot(replace && !pet_screens().is_empty());
+    #[cfg(not(windows))]
+    let _ = replace;
+}
+
+fn cover(w: &tauri::WebviewWindow, (x, y, width, height, _): ScreenArea) {
+    // a little short of the whole screen: a window that covers all of it counts as a full-screen app,
+    // and Windows then holds back notifications (4 px, because the size is rounded to the screen's scale)
+    let _ = w.set_position(PhysicalPosition::new(x as i32, y as i32));
+    let want = tauri::PhysicalSize::new(width as u32, (height as u32).saturating_sub(4));
+    // coming from a screen with another scale, Windows rescales the window after this size was set
+    for _ in 0..10 {
+        let _ = w.set_size(want);
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        if w.inner_size().is_ok_and(|now| now.width.abs_diff(want.width) <= 2 && now.height.abs_diff(want.height) <= 3) {
+            break;
+        }
+    }
+}
+
+/// The pet belongs to the pointer, so it goes over every window, also those that are always on top themselves: the
+/// settings window, the pet at the keyboard. Each of them climbs to the top again whenever it is used.
+#[cfg(windows)]
+fn raise_pets(app: &AppHandle, pets: &[PetScreen]) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+    };
+    for s in pets {
+        if let Some(Ok(h)) = app.get_webview_window(&s.label).map(|w| w.hwnd()) {
+            unsafe { SetWindowPos(h.0 as _, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS) };
+        }
+    }
+}
+
+/// macOS: one level above the always-on-top windows is enough, set again in case something put it back.
+#[cfg(target_os = "macos")]
+fn raise_pets(app: &AppHandle, pets: &[PetScreen]) {
+    const STATUS_LEVEL: isize = 25;
+    for w in pets.iter().filter_map(|s| app.get_webview_window(&s.label)) {
+        let _ = w.clone().run_on_main_thread(move || {
+            if let Ok(h) = w.ns_window() {
+                let h = h as *mut objc2::runtime::AnyObject;
+                unsafe {
+                    let level: isize = objc2::msg_send![h, level];
+                    if level != STATUS_LEVEL {
+                        let _: () = objc2::msg_send![h, setLevel: STATUS_LEVEL];
+                    }
+                }
+            }
+        });
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn raise_pets(app: &AppHandle, pets: &[PetScreen]) {
+    use gtk::prelude::*;
+    for w in pets.iter().filter_map(|s| app.get_webview_window(&s.label)) {
+        let _ = w.clone().run_on_main_thread(move || {
+            if let Some(g) = w.gtk_window().ok().and_then(|g| g.window()) {
+                g.raise();
+            }
+        });
+    }
+}
+
+/// The pointer in a screen's own CSS px, also when it is just outside it: the pet may reach over the border.
+/// None = too far away for any part of the pet to show (the largest is drawn in a box of 970 px).
+fn on_pet_screen((px, py): (f64, f64), (x, y, w, h, sf): ScreenArea) -> Option<(f64, f64)> {
+    const REACH: f64 = 700.0;
+    let (cx, cy) = ((px - x) / sf, (py - y) / sf);
+    let near = cx > -REACH && cy > -REACH && cx < w / sf + REACH && cy < h / sf + REACH;
+    near.then(|| ((cx * 2.0).round() / 2.0, (cy * 2.0).round() / 2.0))
+}
+
+/// Tell each pointer-pet window where the pointer is, and rebuild them when a screen comes, goes or changes.
+fn follow_pointer(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut last: HashMap<String, Option<(f64, f64)>> = HashMap::new();
+        let mut turn = 0u32;
+        loop {
+            let pets = pet_screens();
+            if pets.is_empty() {
+                last.clear();
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                turn = turn.wrapping_add(1);
+                // it is switched on but there was no screen to put it on (they were still waking up): try again
+                if turn % 25 == 0 && app.state::<AppState>().settings.lock().unwrap().cursor_pet {
+                    set_cursor_pet(&app);
+                }
+                continue;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            turn = turn.wrapping_add(1);
+            if turn % 200 == 0 {
+                let now = screens(&app);
+                // asked before the list is locked: the answer comes from the main thread
+                #[cfg(not(windows))]
+                let moved: Vec<_> = pets.iter().map(|s| app.get_webview_window(&s.label).map_or(s.origin, |w| origin(&w, s.area))).collect();
+                // an empty list: the screens are off or changing, look again later
+                if !now.is_empty() && now != pets.iter().map(|s| s.area).collect::<Vec<_>>() {
+                    set_cursor_pet(&app);
+                    continue;
+                }
+                // the system may move a window after it was placed (menu bar, panel)
+                #[cfg(not(windows))]
+                for s in PET_SCREENS.lock().unwrap_or_else(|e| e.into_inner()).iter_mut() {
+                    if let Some(w) = pets.iter().position(|p| p.label == s.label).and_then(|i| moved.get(i).copied()) {
+                        s.origin = w;
+                    }
+                }
+            }
+            if turn % 20 == 0 {
+                raise_pets(&app, &pets);
+            }
+            let Ok(c) = app.cursor_position() else { continue };
+            for s in pets {
+                let at = on_pet_screen((c.x, c.y), (s.origin.0, s.origin.1, s.area.2, s.area.3, s.area.4));
+                // a still pointer is repeated twice a second: the page may have missed it while it was loading
+                if last.get(&s.label) != Some(&at) || turn % 50 == 0 {
+                    let _ = app.emit_to(s.label.as_str(), "pet-at", at);
+                    last.insert(s.label, at);
+                }
+            }
+        }
+    });
+}
+
+/// "Thay con chuột": Windows' own arrow and link hand become a small dot, drawn by the system, so aiming stays exact
+/// and without lag while the pet walks behind it. The text, resize and waiting pointers stay as they are.
+#[cfg(windows)]
+mod pointer {
+    use std::os::windows::process::CommandExt;
+    use std::process::{Child, Command};
+    use std::sync::Mutex;
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CreateIconFromResourceEx, GetSystemMetrics, SetSystemCursor, SystemParametersInfoW, OCR_APPSTARTING, OCR_HAND, OCR_NORMAL, SM_CXCURSOR,
+        SPI_SETCURSORS,
+    };
+
+    pub const GUARD_ARG: &str = "--cursor-guard";
+    /// The changed pointers outlive this process, whatever ends it. So a second copy of this exe waits for that and puts
+    /// the user's own pointers back. Some = the dot is showing.
+    static GUARD: Mutex<Option<Child>> = Mutex::new(None);
+
+    pub fn guard(pid: u32) {
+        unsafe {
+            let h = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+            if !h.is_null() {
+                WaitForSingleObject(h, INFINITE);
+                CloseHandle(h);
+            }
+        }
+        restore();
+    }
+
+    /// load the pointers the user chose in Windows again
+    fn restore() {
+        unsafe { SystemParametersInfoW(SPI_SETCURSORS, 0, std::ptr::null_mut(), 0) };
+    }
+
+    pub fn dot(on: bool) {
+        let mut guard = GUARD.lock().unwrap_or_else(|e| e.into_inner());
+        if on == guard.is_some() {
+            return;
+        }
+        if let Some(mut child) = guard.take() {
+            restore();
+            let _ = child.kill();
+            let _ = child.wait();
+            return;
+        }
+        let started = std::env::current_exe().and_then(|exe| {
+            Command::new(exe).args([GUARD_ARG, &std::process::id().to_string()]).creation_flags(0x0800_0000).spawn() // CREATE_NO_WINDOW
+        });
+        match started {
+            Ok(child) => *guard = Some(child),
+            Err(e) => return eprintln!("cursor guard: {e}"), // nobody to put the arrow back: keep it
+        }
+        let side = unsafe { GetSystemMetrics(SM_CXCURSOR) }.clamp(16, 256);
+        for (id, rgb, radius) in [(OCR_NORMAL, [0x2b, 0x22, 0x30], 4.6), (OCR_APPSTARTING, [0x2b, 0x22, 0x30], 4.6), (OCR_HAND, [0xf0, 0x7a, 0x14], 6.2)] {
+            let image = picture(side, rgb, radius);
+            unsafe {
+                let cur = CreateIconFromResourceEx(image.as_ptr(), image.len() as u32, 0, 0x0003_0000, side, side, 0);
+                if !cur.is_null() {
+                    SetSystemCursor(cur, id); // takes the cursor over
+                }
+            }
+        }
+    }
+
+    /// a cursor resource: hotspot in the middle, then a 32-bit bitmap of a round dot with a white rim.
+    /// radius is for a 32 px cursor
+    pub fn picture(side: i32, rgb: [u8; 3], radius: f32) -> Vec<u8> {
+        let (mid, unit) = (side / 2, side as f32 / 32.0);
+        let mut out = Vec::new();
+        for v in [mid as u16, mid as u16] {
+            out.extend(v.to_le_bytes());
+        }
+        out.extend(40u32.to_le_bytes()); // BITMAPINFOHEADER; the height counts the picture and its mask
+        out.extend(side.to_le_bytes());
+        out.extend((side * 2).to_le_bytes());
+        out.extend(1u16.to_le_bytes());
+        out.extend(32u16.to_le_bytes());
+        out.extend([0; 24]);
+        for y in (0..side).rev() {
+            for x in 0..side {
+                let d = ((x - mid) as f32).hypot((y - mid) as f32);
+                let cover = |r: f32| (r * unit - d + 0.5).clamp(0.0, 1.0);
+                let (ink, alpha) = (cover(radius - 1.7), cover(radius));
+                for c in [rgb[2], rgb[1], rgb[0]] {
+                    out.push((255.0 + (c as f32 - 255.0) * ink) as u8);
+                }
+                out.push((alpha * 255.0) as u8);
+            }
+        }
+        out.resize(out.len() + ((side + 31) / 32 * 4 * side) as usize, 0); // the mask: all from the alpha channel
+        out
+    }
 }
 
 #[tauri::command]
@@ -406,6 +766,10 @@ async fn show_closet(app: AppHandle) {
 }
 
 /// the one big settings window (menu "Cài đặt…"); a second request brings the open one to the front
+/// Trying the pointer pet means clicking other windows. The settings window has no taskbar button, so it would sink
+/// behind them and seem gone: once a pointer option was used it stays on top until it is closed.
+static KEEP_SETTINGS_UP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn open_settings(app: &AppHandle) {
     open_panel(app, "settings.html");
 }
@@ -896,7 +1260,7 @@ mod key_poll {
                 }
                 std::thread::sleep(Duration::from_secs(3));
             };
-            let (mut keys, mut held) = (Vec::new(), false);
+            let (mut keys, mut held, mut pet_held) = (Vec::new(), false, [false; 3]);
             loop {
                 std::thread::sleep(Duration::from_millis(12));
                 let now = dev.get_keys();
@@ -913,6 +1277,18 @@ mod key_poll {
                     let _ = app.emit("click", if l { "L" } else { "R" });
                 }
                 held = l || r;
+                // the pointer pet taps with every button and stretches while the left one is held (no wheel here).
+                // X11 counts left, middle, right
+                let now = if cfg!(target_os = "linux") { [1, 3, 2] } else { [1, 2, 3] }.map(|i: usize| b.get(i).copied().unwrap_or(false));
+                for (i, down) in ["L", "R", "M"].into_iter().enumerate() {
+                    if now[i] && !pet_held[i] {
+                        super::emit_pets(&app, "pet-input", down);
+                    }
+                }
+                if pet_held[0] && !now[0] {
+                    super::emit_pets(&app, "pet-input", "LU");
+                }
+                pet_held = now;
             }
         });
     }
@@ -937,12 +1313,15 @@ mod key_hook {
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, CreateWindowExW, DispatchMessageW, GetMessageW, SetWindowsHookExW, HWND_MESSAGE, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT,
-        WH_MOUSE_LL, WM_INPUT, WM_LBUTTONDOWN, WM_RBUTTONDOWN,
+        WH_MOUSE_LL, WM_INPUT, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
     };
 
     /// Ok(code) = key, Err(right button?) = mouse click. The mouse hook callback only queues and returns, so it
     /// never holds up the click.
     static QUEUE: OnceLock<mpsc::Sender<Result<String, bool>>> = OnceLock::new();
+    /// The pointer pet is on: it also wants the middle button, the wheel and the left button coming up.
+    pub static PET: AtomicBool = AtomicBool::new(false);
+    static PET_QUEUE: OnceLock<mpsc::Sender<&'static str>> = OnceLock::new();
     static DOWN: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
 
     /// Raw Input gives the plain Shift/Ctrl/Alt codes; the page wants left or right, told apart by the scan code
@@ -992,12 +1371,36 @@ mod key_hook {
                 }
             }
         }
+        if code >= 0 && matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_LBUTTONUP | WM_MOUSEWHEEL) && PET.load(Ordering::Relaxed) {
+            let m = &*(l as *const MSLLHOOKSTRUCT);
+            let ev = match msg {
+                WM_LBUTTONDOWN => "L",
+                WM_RBUTTONDOWN => "R",
+                WM_MBUTTONDOWN => "M",
+                WM_LBUTTONUP => "LU",
+                // the high word is the wheel turn; below zero = towards the user (scrolling down)
+                _ => if ((m.mouseData >> 16) as i16) < 0 { "W+" } else { "W-" },
+            };
+            if m.flags & LLMHF_INJECTED == 0 {
+                if let Some(q) = PET_QUEUE.get() {
+                    let _ = q.send(ev);
+                }
+            }
+        }
         CallNextHookEx(std::ptr::null_mut(), code, w, l)
     }
 
     pub fn start(app: AppHandle) {
         let (tx, rx) = mpsc::channel::<Result<String, bool>>();
         let _ = QUEUE.set(tx);
+        let (pet_tx, pet_rx) = mpsc::channel::<&'static str>();
+        let _ = PET_QUEUE.set(pet_tx);
+        let pet_app = app.clone();
+        std::thread::spawn(move || {
+            for ev in pet_rx {
+                super::emit_pets(&pet_app, "pet-input", ev);
+            }
+        });
         std::thread::spawn(move || {
             for ev in rx {
                 let _ = match ev {
@@ -1143,6 +1546,10 @@ fn drop_legacy_autostart() -> bool {
 }
 
 fn main() {
+    #[cfg(windows)]
+    if let Some(pid) = std::env::args().skip_while(|a| a != pointer::GUARD_ARG).nth(1) {
+        return pointer::guard(pid.parse().unwrap_or(0));
+    }
     // Linux with the nouveau driver (old GeForce cards): WebKitGTK's GPU painting fails there, the pet never shows
     // and the driver can hang the whole desktop (seen on a GeForce 210). Mesa's software OpenGL draws the same
     // picture on the CPU. (Turning WebKit's compositing or DMA-BUF renderer off instead leaves trails on the
@@ -1164,7 +1571,11 @@ fn main() {
             if matches!(win.label(), "settings" | "game") {
                 // the pet is always on top; a KeyZoo panel joins it while the user works in it, so the pet never covers it
                 if let tauri::WindowEvent::Focused(f) = ev {
-                    let _ = win.set_always_on_top(*f);
+                    let keep = win.label() == "settings" && KEEP_SETTINGS_UP.load(std::sync::atomic::Ordering::Relaxed);
+                    let _ = win.set_always_on_top(*f || keep);
+                }
+                if win.label() == "settings" && matches!(ev, tauri::WindowEvent::Destroyed) {
+                    KEEP_SETTINGS_UP.store(false, std::sync::atomic::Ordering::Relaxed);
                 }
             }
             if win.label() == "pond" {
@@ -1240,8 +1651,8 @@ fn main() {
             }
             let menu = build_menu(app.handle())?;
             // first run: the settings window opens by itself to say hello
-            if first_run { settings.tour_v3 = true; }
-            let greet = !std::mem::replace(&mut settings.asked, true) || !settings.tour_v3;
+            if first_run { settings.tour_v3 = true; settings.tour_pointer = true; }
+            let greet = !std::mem::replace(&mut settings.asked, true) || !settings.tour_v3 || !settings.tour_pointer;
 
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().cloned().expect("app icon"))
@@ -1255,7 +1666,7 @@ fn main() {
             place(&win, settings.pos);
             let _ = win.show();
 
-            let fishing = settings.fishing;
+            let (fishing, cursor_pet) = (settings.fishing, settings.cursor_pet);
             app.manage(AppState { path, settings: Mutex::new(settings), menu });
             app.state::<AppState>().save();
             watch_main_thread(app.handle().clone());
@@ -1265,6 +1676,14 @@ fn main() {
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(1500));
                     set_fishing_mode(&handle, true);
+                });
+            }
+            follow_pointer(app.handle().clone());
+            if cursor_pet {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(1500));
+                    set_cursor_pet(&handle);
                 });
             }
             if preview && std::env::args_os().any(|arg| arg == "--rewards") {
@@ -1370,6 +1789,28 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pointer_near_the_border_is_on_both_screens() {
+        let (small, big) = ((0.0, 0.0, 1920.0, 1080.0, 1.0), (1920.0, -609.0, 3840.0, 2160.0, 2.0));
+        assert_eq!(super::on_pet_screen((1900.0, 500.0), small), Some((1900.0, 500.0)));
+        assert_eq!(super::on_pet_screen((1900.0, 500.0), big), Some((-10.0, 554.5)));
+        assert_eq!(super::on_pet_screen((100.0, 500.0), big), None);
+        assert_eq!(super::on_pet_screen((5000.0, 500.0), small), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn dot_pointer_is_a_whole_cursor_resource() {
+        for side in [32, 48] {
+            let p = super::pointer::picture(side, [1, 2, 3], 4.6);
+            let (n, mid) = (side as usize, side as usize / 2);
+            assert_eq!(p.len(), 44 + n * n * 4 + n.div_ceil(32) * 4 * n);
+            let at = |x: usize, y: usize| 44 + ((n - 1 - y) * n + x) * 4;
+            assert_eq!(p[at(mid, mid)..at(mid, mid) + 4], [3, 2, 1, 255]); // solid at the hotspot
+            assert_eq!(p[at(0, 0) + 3], 0); // see-through in the corner
+        }
+    }
+
     #[cfg(windows)]
     #[test]
     fn raw_input_modifiers_get_a_side() {

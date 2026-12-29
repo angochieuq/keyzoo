@@ -38,6 +38,7 @@ Vào mục [**Releases**](../../releases/latest):
 - **29 nhân vật** gồm 12 con giáp Việt Nam, Gấu trúc, Capybara, Thỏ, Cáo, Chim cánh cụt, Ếch, Rùa, Rái cá, Hà mã lùn, Quế, Lười, Voi, Tuần lộc, Gián, Thằn lằn, Vịt vàng và AQ.
 - **Tạo hình** cho phép chọn biểu cảm, phụ kiện và đạo cụ riêng cho từng pet. Đổi qua lại 2D và 3D ngay tại bàn phím hoặc hồ câu.
 - **Câu cá** bằng tay hoặc tự động ở 9 vùng nước. Nâng cần để mở vùng mới, xem 140 mẫu trong Sổ cá và bán cá ở chợ.
+- **MouseZoo**: thêm một thú cưng đi cùng con chuột, chọn riêng trong 28 con. Pet chạy theo mũi tên, hoặc mũi tên thành chấm tròn (chỉ Windows). Có cỡ, kiểu vẽ 2D / 3D và tiếng riêng, bật trong *Cài đặt…* → MouseZoo.
 - **Đồng hành** dành cho lúc bạn muốn pet ở bàn phím. Gõ phím để tăng độ thân thiết và nhận quà.
 - **Săn mồi** có các trò chơi, trứng và Blind Box. Đồ từ trứng có thể bán lấy xu. Nút *Bán đồ trùng* giữ lại một bản mỗi loại. Đồ Blind Box dùng làm đạo cụ trong *Tạo hình*.
 - **Của riêng từng người** (chuột phải → *Cài đặt…*, lần đầu mở app sẽ tự mở):

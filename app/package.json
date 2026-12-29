@@ -1,7 +1,7 @@
 {
   "name": "keyzoo",
   "private": true,
-  "version": "3.0.1",
+  "version": "3.1.0",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",

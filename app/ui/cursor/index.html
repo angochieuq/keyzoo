@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>KeyZoo – thú con trỏ</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:transparent}
+/* a small canvas that slides after the pet: only this patch is repainted, not the whole screen */
+canvas{position:fixed;left:0;top:0;pointer-events:none;will-change:transform;visibility:hidden}
+</style></head><body><canvas id="c"></canvas>
+<script>
+// what to wear: {animal, sound, solid, scale}. solid: 3D (WebGL2); otherwise flat stickers. After a reload the last one is kept in sessionStorage
+const query=new URLSearchParams(location.search),kept=sessionStorage.getItem('worn');sessionStorage.removeItem('worn');
+const first=kept?JSON.parse(kept):window.KZ_CURSOR||{animal:query.get('pet')||'panda',sound:true,solid:query.has('solid'),scale:+query.get('scale')||1};
+window.KZ3D=!!first.solid;
+</script>
+<script src="species.js"></script>
+<script src="species-4.js"></script>
+<script src="species-4b.js"></script>
+<script src="gaits.js"></script>
+<script>
+// The pet that walks with the mouse pointer. There is one window per screen, each lets every click through. At a border
+// both draw the pet, each the part on its own screen; the one with the pointer makes the sounds;
+// Rust sends the pointer position ("pet-at") and buttons / wheel ("pet-input"), and the look to wear ("pet-look").
+// Small animals drawn as flat silhouettes. The skeleton is 3D (x forward, y up, z to its side), so it can face any way;
+// each part is the convex outline of a few projected balls, filled with one colour. khoi-3d.js draws the same skeleton as solid 3D.
+const PITCH=.42,CP=Math.cos(PITCH),SP=Math.sin(PITCH);
+let ctx=c.getContext('2d');
+const TAU=Math.PI*2,{sin,cos,PI,abs,max,min,hypot}=Math;
+const mix=(a,b,k)=>a+(b-a)*k,wrap=a=>a-TAU*Math.round(a/TAU),damp=(rate,dt)=>1-Math.exp(-rate*dt);
+const ease=x=>(x=min(1,max(0,x)))*x*(3-2*x),bump=(x,a,b,c)=>x<b?ease((x-a)/(b-a)):1-ease((x-b)/(c-b));   // rises a..b, falls b..c
+
+// ---- poses: joint -> [x,y,z,radius]; legs are listed for the +z side and mirrored
+const rest={                                               // pet and dizzy reuse the sitting pose
+  stand:{rump:[-21,29,0,22],belly:[-4,28,0,23.5],chest:[13,30,0,20],head:[33,42,0,24],hip:[-22,18,11,12],hind:[-22,8,12,9],arm:[14,22,11,11],fore:[16,8,11,9],tail:[-42,32,0,5.5],nod:[.1,0,0,0]},
+  sit:{rump:[-8,21,0,24],belly:[-6,29,0,24.5],chest:[-3,42,0,19],head:[4,64,0,24],hip:[4,13,16,11],hind:[17,10,20,10],arm:[-1,45,15,9],fore:[14,29,15,8],tail:[-31,9,0,5.5],nod:[.08,0,0,0]},
+  perch:{rump:[-14,20,0,23],belly:[-7,28,0,21],chest:[3,39,0,18.5],head:[14,60,0,24],hip:[-9,14,14,13],hind:[4,8,16,9],arm:[9,33,9,10],fore:[15,8,9,8.5],tail:[-31,9,0,5.5],nod:[.08,0,0,0]},
+  lie:{rump:[-20,21,0,21],belly:[-4,20,0,21],chest:[12,23,0,18.5],head:[28,45,0,24],hip:[-18,13,14,12],hind:[-3,7,19,8],arm:[12,13,12,9],fore:[29,7,11,7.5],tail:[-40,20,0,5.5],nod:[.06,0,0,0]},
+  sleep:{rump:[-20,20,0,21],belly:[-3,19,0,21],chest:[11,18,0,18],head:[29,22,0,24],hip:[-22,12,14,11],hind:[-30,8,20,9],arm:[12,12,15,9],fore:[31,7,21,8],tail:[-41,20,0,5.5],nod:[.16,0,0,0]},
+  tap:{rump:[-22,26,0,22],belly:[-4,29,0,23.5],chest:[14,32,0,20],head:[33,45,0,24],hip:[-22,17,11,12],hind:[-20,8,13,9],arm:[17,26,12,11],fore:[17,8,12,9],tail:[-43,28,0,5.5],nod:[.22,0,0,0]},
+  stretch:{rump:[-25,35,0,21],belly:[-5,26,0,21],chest:[15,20,0,18],head:[34,28,0,24],hip:[-26,22,11,12],hind:[-28,8,12,9],arm:[20,15,13,10],fore:[54,6,11,8.5],tail:[-46,40,0,5.5],nod:[-.05,0,0,0]},
+  roll:{rump:[-13,21,0,22],belly:[-5,27,0,23],chest:[5,33,0,19],head:[17,32,0,23],hip:[-2,13,13,11],hind:[10,9,14,9],arm:[8,28,15,9],fore:[19,16,14,8],tail:[-31,14,0,5.5],nod:[.6,0,0,0]}
+};
+// two-legged builds: 'arm/fore' become wings or arms, 'hip/hind' the legs under the body
+const bird={
+  stand:{rump:[-15,27,0,18],belly:[-3,27,0,22],chest:[6,33,0,18],head:[14,57,0,23],hip:[-3,14,9,4.5],hind:[0,4,10,4.2],arm:[5,34,19,7],fore:[-13,25,23,6.5],tail:[-32,32,0,5],nod:[.06,0,0,0]},
+  sit:{rump:[-14,20,0,19],belly:[-3,20,0,22.5],chest:[4,28,0,18],head:[11,50,0,23],hip:[2,8,10,4.5],hind:[14,4,12,4.2],arm:[4,28,19,7],fore:[-12,18,23,6.5],tail:[-32,24,0,5],nod:[.06,0,0,0]},
+  sleep:{rump:[-14,18,0,18],belly:[-3,18,0,21],chest:[5,20,0,18],head:[17,31,0,23],hip:[0,7,9,4],hind:[4,4,10,4],arm:[4,24,19,7],fore:[-14,14,22,6.5],tail:[-32,20,0,5],nod:[.3,0,0,0]},
+  tap:{rump:[-15,27,0,18],belly:[-3,27,0,22],chest:[7,33,0,18],head:[17,56,0,23],hip:[-3,14,9,4.5],hind:[0,4,10,4.2],arm:[8,33,19,7],fore:[14,17,20,6.5],tail:[-32,34,0,5],nod:[.2,0,0,0]},
+  stretch:{rump:[-22,34,0,18],belly:[-9,29,0,21],chest:[5,27,0,17],head:[23,38,0,23],hip:[-9,15,9,4.5],hind:[-10,4,10,4.2],arm:[10,24,17,7],fore:[46,10,14,6.5],tail:[-38,42,0,5],nod:[0,0,0,0]},
+  roll:{rump:[-10,20,0,19],belly:[-3,25,0,22],chest:[3,31,0,18],head:[13,38,0,22],hip:[2,12,10,4.5],hind:[12,9,11,4.2],arm:[6,28,18,7],fore:[14,17,18,6.5],tail:[-28,18,0,5],nod:[.5,0,0,0]}
+};
+const lift=(o,by)=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,[...v]].map((x,i)=>i&&by[k]?x.map((n,j)=>n+(by[k][j]||0)):x)));
+const tall={...bird,                                       // penguin: the same bird, standing straight
+  stand:lift(bird.stand,{rump:[9,-6,0,3],belly:[2,2],chest:[-5,8],head:[-10,7],hip:[1,-3],arm:[-6,9],fore:[6,-3],tail:[8,-18]}),
+  sit:lift(bird.sit,{rump:[8,0,0,2],belly:[2,3],chest:[-4,10],head:[-8,8],arm:[-6,9],fore:[5,3],tail:[5,-12]})};
+const manStand={rump:[-2,25,0,15],belly:[-1,33,0,17],chest:[0,42,0,17],head:[3,67,0,24],hip:[-1,20,8,8],hind:[1,6,9,7.5],arm:[0,46,15,7],fore:[4,26,20,6.5],tail:[-15,22,0,3],nod:[.05,0,0,0]};
+const man={...rest,stand:manStand,tap:lift(manStand,{chest:[3,-1],head:[5,-2],fore:[8,-10,-3]})};
+const RIGS={bird,tall,man,snake:rest};
+// a hopper moves by leaps: gather, push off with both hind feet, fly, land on the front paws. ears trail the body
+function leap(o,ph,run){
+  const u=(ph/TAU%1+1)%1,G=.24,air=u>G,v=air?(u-G)/(1-G):0,g=air?0:u/G,s=q=>q*q*(3-2*q),arc=sin(PI*v),h=arc*(run?25:14),tilt=air?cos(PI*v)*(run?8:5):-(run?8:5)*cos(PI*g),squat=air?0:sin(PI*g),far=run?1:.7;
+  const long=arc*(run?9:5)-squat*4,fat=1+.08*squat-.05*arc;
+  for(const k of ['rump','belly','chest'])o[k][3]*=fat;
+  for(const k of ['rump','tail','hip1','hip-1']){o[k][1]+=h-tilt-squat*4;o[k][0]-=long;}
+  o.belly[1]+=h-squat*5;
+  for(const k of ['chest','arm1','arm-1']){o[k][1]+=h+tilt-squat*4;o[k][0]+=long;}
+  o.head[1]+=h+tilt*1.05-squat*5;o.head[0]+=long+2;o.nod[0]=-.2*(air?cos(PI*v):-cos(PI*g))+.06;
+  for(const q of [-1,1]){
+    const B=o['hind'+q],F=o['fore'+q];
+    B[0]+=far*(air?-30+44*s(max(0,v*1.25-.25)):14-44*s(g));B[1]+=air?h*(.25+.75*s(min(1,v*1.5)))+5*sin(PI*v):0;
+    F[0]+=far*(air?-7+27*s(v):20-27*s(g));F[1]+=air?h+9*sin(PI*min(1,v*1.25)):0;
+  }
+  o.flex[0]=air?.95-1.15*s(v):-.2+1.15*s(g);o.flex[1]=run?.25:0;
+}
+function joints(name,t,ph,p01=0,paw=0,rig='',gait=''){             // p01: progress of a one-shot action; paw: -1 left, 1 right, 0 both
+  const upright=['sit','load','call','wake'].includes(name),R=RIGS[rig]||rest,two=rig==='bird'||rig==='tall'||rig==='man',p=upright?R[rig==='perch'||rig==='lie'?rig:'sit']:R[name]||(name==='pet'||name==='dizzy'?rig==='lie'?R.lie:R.sit:R.stand),o={};
+  o.flex=[({run:.75,roll:.9,sleep:1,dizzy:.5,stretch:.5})[name]||0,0,{sit:0,load:0,sleep:0,pet:.3,dizzy:0,call:.5,wake:.4,run:.35}[name]??1,({stand:1,walk:1,run:1,tap:1,stretch:.5})[name]||0,({run:.8,pet:1,dizzy:.7,call:1,wake:.5,stretch:.3})[name]||0];   // ears laid back, mouth open, tail raised, standing, wings open
+  for(const k in p){
+    if(['hip','hind','arm','fore'].includes(k))for(const s of [-1,1])o[k+s]=[p[k][0],p[k][1],p[k][2]*s,p[k][3]];
+    else o[k]=[...p[k]];
+  }
+  const step=(k,phase,reach,lift)=>{o[k][0]-=cos(phase)*reach;o[k][1]+=max(0,sin(phase))*lift;};
+  const hops=gait==='hop';
+  if(gait?.walk&&(name==='walk'||name==='run'))stride(o,ph,gait,name);
+  else if(hops&&(name==='walk'||name==='run'))leap(o,ph,name==='run');
+  else if(two&&(name==='walk'||name==='run')){                  // waddle or jog; wings and arms swing against the legs
+    const run=name==='run',reach=run?13:8;step('hind1',ph,reach,run?9:6);step('hind-1',ph+PI,reach,run?9:6);
+    const roll=sin(ph)*(run?2:3.2),hop=abs(sin(ph))*(run?5:1.5);
+    for(const k in o)if(o[k].length&&!/^(flex|nod|hind)/.test(k))o[k][1]+=hop;
+    for(const k of ['belly','chest'])o[k][2]+=roll*.6;o.head[2]+=roll*1.6;o.nod[2]+=roll*.03;if(run){o.chest[0]+=3;o.head[0]+=7;o.head[1]-=3;}
+    for(const s of [-1,1]){
+      const f=o['fore'+s];
+      if(rig==='man')f[0]+=cos(ph)*s*(run?13:8),f[1]+=run?6:0;
+      else f[1]+=run?9+9*sin(2*ph):2*sin(2*ph),f[2]+=s*(run?7:1);
+    }
+  }else if(name==='walk'){                                       // four-beat amble: hind foot, then the front foot on the same side
+    [['hind1',0],['fore1',.25],['hind-1',.5],['fore-1',.75]].forEach(([k,f])=>step(k,ph+f*TAU,9,7));
+    const roll=sin(ph)*2.2;for(const k of ['rump','belly','chest'])o[k][2]+=roll;
+    o.head[2]+=roll*1.6;o.head[1]+=sin(2*ph)*1.2-2;
+  }else if(name==='run'){                                  // bound: hind pair, then front pair, spine rocking between
+    step('hind1',ph,17,10);step('hind-1',ph+.5,17,10);step('fore1',ph+2.7,17,10);step('fore-1',ph+3.2,17,10);
+    const rock=sin(ph+.6)*4,hop=2+2*cos(2*ph);
+    for(const k of ['rump','hip1','hip-1','tail'])o[k][1]+=rock+hop;
+    for(const k of ['chest','arm1','arm-1'])o[k][1]+=hop-rock;
+    o.belly[1]+=hop;o.head[1]+=hop-rock*.8;o.head[0]+=3;o.nod[0]=-.08;
+  }else if(name==='tap'){                                  // wind up, slap the pointer, hold, take the paw back
+    const up=bump(p01,0,.3,.42),hit=bump(p01,.3,.46,1);
+    for(const s of paw?[paw]:[-1,1]){const f=o['fore'+s];f[0]+=12*up+40*hit;f[1]+=11*up;f[2]*=1-.25*hit;o['arm'+s][0]+=7*hit;o['arm'+s][1]+=2*up-3*hit;}
+    const lean=paw?1:1.8;for(const [k,a] of [['chest',.6],['belly',.25],['head',1]]){o[k][1]+=a*lean*(4*up+2*hit);o[k][0]-=a*lean*(2*up+3*hit);}      // lean back so the paw clears the face
+    o.nod[0]+=.2*hit-.2*up;
+  }else if(name==='stretch'){
+    [['hind1',0],['hind-1',PI]].forEach(([k,f])=>step(k,ph+f,8,5));
+    o.rump[2]+=sin(ph)*2.5;o.tail[2]+=sin(ph)*3;
+  }else if(name==='call'){                                 // chin up, mouth wide, ease back
+    const k=bump(p01,0,.22,1.15);o.nod[0]=-.42*k;o.flex[1]=k;o.flex[0]=.35*k;o.head[1]+=4*k+sin(t*46)*.5*k;o.head[0]+=3*k;o.chest[1]+=2*k;
+  }else if(name==='wake'){                                 // a long yawn, then a head shake
+    const k=bump(p01,0,.4,.72),w=ease((p01-.68)/.08)*ease((1-p01)/.08);
+    o.nod[0]=-.5*k;o.flex[1]=k;o.flex[0]=.8*k;o.head[1]+=3*k;o.nod[1]=.5*w*sin(t*34);o.nod[2]=.15*w*sin(t*34);
+  }else if(name==='load'){
+    o.nod[1]=.35*sin(t*1.9);o.nod[0]=-.12;o.head[1]+=abs(sin(t*3.8))*1.5;
+  }else if(name==='pet'){
+    const w=sin(t*8);o.head[2]+=w*2.5;o.head[1]+=abs(w)*1.5-1;o.nod[2]=w*.16;o.nod[0]=-.12;o.flex[1]=.35;
+    if(rig!=='lie')for(const s of [-1,1]){const f=o['fore'+s];f[0]=17;f[1]=43+s*w*2;f[2]=17*s;}          // paws up under the cheeks
+  }else if(name==='dizzy'){
+    const a=t*5.5;for(const [k,m] of [['belly',.3],['chest',.6],['head',1.2]]){o[k][0]+=cos(a)*6*m;o[k][2]+=sin(a)*6*m;}
+    o.nod[2]=sin(a)*.3;o.nod[0]=.08+cos(a)*.22;
+    if(rig!=='lie')for(const s of [-1,1]){const f=o['fore'+s];f[0]=6;f[1]=33+s*sin(a)*7;f[2]=31*s;}      // arms out for balance
+  }else if(name==='sleep'){
+    const b=1+.035*sin(t*1.7);o.rump[3]*=b;o.belly[3]*=b;
+  }else{
+    const b=sin(t*2.1)*.5;o.belly[3]+=b;o.chest[1]+=b;o.head[1]+=b*1.6;
+    o.nod[1]=.16*sin(t*.7);o.nod[2]=.06*sin(t*.5);if(gait?.idle)habit(o,t,gait.idle,name==='sit',rig);
+  }
+  if(hops){
+    const all=y=>{for(const k in o)if(k!=='flex'&&k!=='nod')o[k][1]+=y;};
+    if(name==='tap'){                                      // rears up, then drums on the pointer
+      const up=bump(p01,0,.3,.44),hit=bump(p01,.32,.48,1);for(const k of ['chest','arm1','arm-1','head'])o[k][1]+=9*up-3*hit;o.belly[1]+=4*up-2*hit;o.flex[0]=.9*up-.35*hit;
+    }else if(name==='pet'){                                // jumps for joy, twisting in the air
+      const a=t*7.2,y=abs(sin(a));all(20*y);o.nod[2]=.2*sin(a);o.nod[0]=-.16*y;o.flex[0]=.1+.7*sin(2*a);for(const s of [-1,1]){o['hind'+s][0]-=5*y;o['hind'+s][2]*=1+.35*y;}const q=1-y;o.belly[3]*=1+.07*q*q;o.rump[3]*=1+.07*q*q;
+    }else if(name==='stretch'){const s=sin(ph);for(const k of ['hind1','hind-1'])o[k][0]=p.hind[0]+7*s;o.rump[1]+=3*abs(cos(ph));o.flex[0]=.6+.3*s;
+    }else if(['stand','sit','load'].includes(name)){       // nose twitches in bursts, now and then an ear flicks
+      const w=t%2.7;if(w<.7)o.head[1]+=.7*sin(t*38)*sin(w/.7*PI);const f=(t+1.3)%3.9;if(f<.5)o.flex[0]=.55*sin(f/.5*PI)**2;if(name==='load')o.flex[0]=.18+.18*sin(t*3.8);
+    }
+  }
+  return o;
+}
+
+// give the shared pose one species' build, and grow its tail
+function build(j,sp,t){
+  const o={},body=['rump','belly','chest'],[len,...girth]=sp.form||[1,1,1,1],flat=min(1,max(0,(j.chest[0]-j.rump[0])/34)),rest=1-j.flex[3];   // flat: 1 lying or on all fours, 0 upright
+  for(const k in j){
+    const q=o[k]=[...j[k]];
+    if(k==='flex'||k==='nod')continue;
+    q[0]*=1+(len*(sp.wing?1:.9)-1)*flat;
+    if(k==='chest'||k==='head'||/^arm/.test(k)||/^fore/.test(k)&&flat<.3)q[1]+=(len-1)*24*(1-flat);else if(k==='belly')q[1]+=(len-1)*12*(1-flat);
+    if(/^(hip|hind|arm|fore)/.test(k)&&!sp.wing)q[2]*=mix(1,sp.splay||1,flat);
+    if(sp.hop&&/^hind/.test(k))q[3]*=sp.hop;
+    const n=body.indexOf(k);
+    if(n>=0){const r=q[3];q[3]*=sp.fat*girth[n];if(n<2||flat>.6)q[1]+=(q[3]-r)*rest;}
+    else if(k==='head'){q[3]*=sp.head;q[0]-=(1-sp.fat)*12;q[1]-=(1-sp.fat)*8;if(sp.hd){const w=.35+.65*flat;q[0]+=sp.hd[0]*w;q[1]+=sp.hd[1]*w;}}
+    else if(/^(hip|arm|hind|fore)/.test(k)){const r=q[3]*sp.limb*(sp.wing||sp.six?1:k[0]==='f'||k[2]==='n'?.88:k[0]==='h'?1.1:1.02);if(k[0]==='h'&&k[1]==='i'&&k[2]==='n'||k[0]==='f'&&!sp.wing)q[1]-=(q[3]-r)*.9;q[2]*=(1+sp.fat)/2;q[3]=r;}
+  }
+  if(sp.rig!=='snake'){                          // leg length: a standing body rides higher or lower, a sitting one reaches less or more
+    const L=sp.legs,w=j.flex[3],v=1-w,winged=!!sp.wing||sp.rig==='man',perch=sp.rig==='perch';
+    let up=w*((L-1)*(L>1?26:12)+(winged?0:6));up=max(up,w*min(0,2-(o.belly[1]-o.belly[3])));
+    for(const k in o)if(/^(rump|belly|chest|head|hip|arm)/.test(k)||winged&&/^fore/.test(k))o[k][1]+=up;
+    if(sp.head>1)o.head[1]+=(sp.head-1)*20;
+    if(sp.neck){o.head[1]+=sp.neck*(.3+.7*w);o.head[0]+=sp.neck*.35*w;}
+    for(const s of [-1,1]){                                // a paw reaching for the pointer must show past a big head
+      const A=o['arm'+s],B=o['fore'+s],H=o.head,k=ease((B[0]-A[0]-20)/14)*min(1,w*2);B[0]+=k*min(20,max(0,H[0]+H[3]+B[3]*.6-B[0]));
+      if(!sp.wing){                                        // but a limb never stretches beyond its own length
+        const d=[0,1,2].map(i=>B[i]-A[i]),n=hypot(...d),most=max(20+15*L,sp.neck>4?0:H[0]+H[3]+B[3]*.3-A[0]);      // the extra length stays hidden under a big head
+        if(n>most&&w>.3)for(const i of [0,1,2])B[i]=A[i]+d[i]*mix(1,most/n,min(1,w*2));
+      }
+    }
+    if(perch){o.chest[1]+=(L-1)*12*v;o.head[1]+=(L-1)*16*v;for(const s of [-1,1])o['arm'+s][1]+=(L-1)*12*v;}
+    for(const s of [-1,1]){
+      if(sp.rig==='lie')continue;
+      if(!sp.wing)for(const [a,b] of perch?[['hip','hind']]:[['hip','hind'],['arm','fore']]){
+        const A=o[a+s],B=o[b+s],k=(L<1?(1-L)*.6:(1-L)*.45)*v;for(const i of [0,1,2])B[i]=mix(B[i],A[i],k);B[1]=max(B[1],B[3]);
+      }
+      else{                                                // open the wings and beat them
+        const A=o['arm'+s],B=o['fore'+s],k=j.flex[4],beat=sin(t*17);
+        const T=sp.flipper?[A[0]-2,A[1]-4+9*beat,A[2]+22*s]:[A[0]-7,A[1]+9+15*beat,A[2]+27*s];for(const i of [0,1,2])B[i]=mix(B[i],T[i],k);
+      }
+    }
+  }
+  if(sp.rig==='snake'){                                    // no legs: the body lies on the ground and the head does the reaching
+    const {rump:a,belly:b,chest:c,head:h}=o,reach=max(0,j.fore1[0]-26,j['fore-1'][0]-26);
+    if(abs(a[1])<40){a[1]=min(a[1],a[3]);b[1]=min(b[1],b[3]*1.25);c[1]*=.72;b[0]=mix(a[0],c[0],.5);}h[1]-=7;h[0]+=reach*.75;h[1]-=reach*.35;c[0]+=reach*.35;
+  }
+  if(sp.tail){
+    const {n,step,r,up,curl,wave}=sp.tail,lift=max(j.flex[2],sp.tail.hold||0),R=o.rump,wag=(lift>.6?.22:.1)*sin(t*(j.flex[1]>.2?13:3.1));
+    let x=R[0]-R[3]*.86,y=R[1]+R[3]*(.1+.35*lift),z=0;
+    for(let i=0;i<n;i++){
+      o['tail'+i]=[x,max(y,r(i)),z,r(i)];
+      const u=i/n,a=lift*(up+curl*u)+(sp.tail.ripple||0)*sin(i*.85-t*3.4),side=(1-lift)*(wave?6.2:2.5)*u+(wave?1.1*lift*sin(i*.75-t*7):wag*(1+2*u));
+      if(wave){                                            // a snake at rest winds round itself
+        const q=1-j.flex[3],c=.9+i*.62,m=o['tail'+i],R2=29-i*.75;
+        m[0]=mix(m[0],-4+cos(c+PI*.55)*R2,q);m[1]=mix(m[1],r(i)*.9,q);m[2]=mix(m[2],sin(c+PI*.55)*R2,q);
+      }
+      x-=cos(a)*cos(side)*step;y+=(sin(a)-(1-lift)*.25)*step;z+=cos(a)*sin(side)*step;
+    }
+  }
+  return o;
+}
+
+// a somersault turns the finished pose about the middle of the body
+function spin(j,a){
+  if(!a)return j;
+  const o={};for(const k in j){if(k==='flex'){o[k]=j[k];continue;}const [x,y,z,r]=j[k],h=y-26;o[k]=k==='nod'?[x+a,y,z,r]:[x*cos(a)+h*sin(a),26+h*cos(a)-x*sin(a)+9*sin(a/2)**2,z,r];}
+  return o;
+}
+
+// ---- drawing
+const RIM=Array.from({length:26},(_,i)=>[cos(i*TAU/26),sin(i*TAU/26)]);
+function hull(balls){                                      // balls: [x,y,r] on screen
+  const path=new Path2D();
+  if(balls.length<3){                                      // one ball or a capsule: exact arcs, and most parts are these
+    let [[x,y,r],[X,Y,R]=[0,0,-1]]=balls;const d=hypot(X-x,Y-y);
+    if(R<0||d<=abs(r-R)){if(R>r)[x,y,r]=[X,Y,R];path.arc(x,y,r,0,TAU);return path;}
+    const a=Math.atan2(Y-y,X-x),b=Math.acos((r-R)/d);path.arc(x,y,r,a+b,a-b+TAU);path.arc(X,Y,R,a-b,a+b);path.closePath();return path;
+  }
+  const pts=[];for(const [x,y,r] of balls)for(const [c,n] of RIM)pts.push([x+r*c,y+r*n]);
+  pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const half=list=>{const h=[];for(const p of list){while(h.length>1){const [a,b]=[h[h.length-2],h[h.length-1]];if((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])>0)break;h.pop();}h.push(p);}h.pop();return h;};
+  [...half(pts),...half(pts.reverse())].forEach((p,i)=>i?path.lineTo(p[0],p[1]):path.moveTo(p[0],p[1]));path.closePath();
+  return path;
+}
+const HEART=new Path2D('M0 5C-8-1-5-7 0-3C5-7 8-1 0 5Z'),STAR=new Path2D('M0-5L1.5-1.7L5-1.3L2.4 1.1L3.1 4.6L0 2.8L-3.1 4.6L-2.4 1.1L-5-1.3L-1.5-1.7Z');
+const INK='#2a1f2b',rgb=h=>{h=h.slice(1);if(h.length<6)h=[...h].map(c=>c+c).join('');return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16));};
+const darkened={},darken=(tone,k)=>darkened[tone+k]??='#'+rgb(tone).map((v,i)=>Math.round(tone===BLACK?v+70*k:mix(v,[42,31,60][i],k)).toString(16).padStart(2,'0')).join('');
+const shades={},shade=tone=>shades[tone]??='#'+rgb(tone).map((v,i)=>Math.round(tone===BLACK?v+38:mix(v,[42,31,60][i],.3)).toString(16).padStart(2,'0')).join('');
+function drawPet(g,x,y,size,yaw,j,sp,o={}){
+  if(sp.style==='pixel')pixelPet(g,x,y,size,yaw,j,sp,o);else paintPet(g,x,y,size,yaw,j,sp,o);
+  effects(g,x,y,size,yaw,j,o);
+}
+// Pixel art: paint very small, snap every pixel to the animal's own palette, then ink the edge and enlarge it with hard corners.
+const low=document.createElement('canvas'),lg=low.getContext('2d',{willReadFrequently:true}),LW=150,LH=120,LX=75,LY=88;low.width=LW;low.height=LH;
+function pixelPet(g,x,y,size,yaw,j,sp,o){
+  const unit=max(1,Math.round(2.3*size*dpr))/dpr,s=size/unit,tones=new Set(),spots=[];
+  lg.clearRect(0,0,LW,LH);
+  paintPet(lg,LX,LY,s,Math.round(yaw/(PI/8))*PI/8,j,sp,{...o,pixel:{tones,spots}});          // sixteen headings, like a sprite sheet
+  const image=lg.getImageData(0,0,LW,LH),d=image.data,solid=new Uint8Array(LW*LH),palette=[...tones].map(rgb),near=new Map(),ink=rgb(INK);
+  for(let i=0;i<solid.length;i++)if(d[i*4+3]>120)solid[i]=1;
+  const put=(i,c)=>{d[i*4]=c[0];d[i*4+1]=c[1];d[i*4+2]=c[2];d[i*4+3]=255;};
+  for(let i=0;i<solid.length;i++){
+    if(!solid[i]){d[i*4+3]=0;continue;}
+    const a=d[i*4],b=d[i*4+1],c=d[i*4+2],key=a<<16|b<<8|c;let best=near.get(key);
+    if(!best){let m=1e9;for(const q of palette){const e=(q[0]-a)**2+(q[1]-b)**2+(q[2]-c)**2;if(e<m){m=e;best=q;}}near.set(key,best);}
+    put(i,best);
+  }
+  for(let i=LW;i<solid.length-2*LW;i++)if(solid[i]&&!solid[i+LW]||solid[i]&&!solid[i+2*LW])put(i,[0,1,2].map(n=>d[i*4+n]*.8));      // shaded underside
+  for(const [px,py,w,h,tone] of spots)for(let a=0;a<w;a++)for(let b=0;b<h;b++){const i=Math.round(px-w/2+.01)+a+(Math.round(py-h/2+.01)+b)*LW;if(solid[i])put(i,rgb(tone));}
+  for(let i=LW;i<solid.length-LW;i++)if(!solid[i]&&(solid[i-1]||solid[i+1]||solid[i-LW]||solid[i+LW]))put(i,ink);
+  lg.putImageData(image,0,0);
+  const snap=v=>Math.round(v*dpr)/dpr;g.save();g.imageSmoothingEnabled=false;g.drawImage(low,snap(x-LX*unit),snap(y-LY*unit),LW*unit,LH*unit);g.restore();
+}
+function paintPet(g,x,y,size,yaw,j,sp,{eyes='open',t=0,pixel,mood={}}={}){
+  if(sp.sleepy&&eyes==='open')eyes='half';
+  const inked=sp.style==='ink';
+  const ca=cos(yaw),sa=sin(yaw);
+  const see=([x,y,z])=>{const X=x*ca-z*sa,Z=x*sa+z*ca;return [X,-y*CP+Z*SP,y*SP+Z*CP];};
+  const [pitch,turn,tilt]=j.nod,H=j.head;
+  const face=([x,y,z])=>{                                  // head space -> body space: tilt, nod, turn
+    let a=y*cos(tilt)-z*sin(tilt);z=y*sin(tilt)+z*cos(tilt);y=a;
+    a=x*cos(pitch)+y*sin(pitch);y=y*cos(pitch)-x*sin(pitch);x=a;
+    return [H[0]+x*cos(turn)-z*sin(turn),H[1]+y,H[2]+x*sin(turn)+z*cos(turn)];
+  };
+  const ball=(p,r)=>{const s=see(p);return [s[0],s[1],r,s[2]];},J=k=>ball(j[k],j[k][3]),lerp=(A,B,k)=>A.map((v,i)=>mix(v,B[i],k));
+  const two=!!(sp.wing||sp.rig==='man'),parts=[],add=(tone,balls,bias=0)=>parts.push({tone,path:hull(balls),depth:balls.reduce((n,b)=>n+b[3],0)/balls.length+bias});
+  const ch=j.chest,b=j.belly,n=hypot(ch[0]-b[0],ch[1]-b[1])||1,up=[-(ch[1]-b[1])/n,(ch[0]-b[0])/n];
+  {                                                        // a curve through rump, loin, belly, chest and neck; its girth swells and narrows, so the back and belly are never straight
+    const R=j.rump,tuck=sp.tuck??.9,loin=lerp(R,b,.55),neck=lerp(ch,H,.62),stand=j.flex[3];
+    loin[3]*=mix(1,tuck,.4+.6*stand);loin[1]+=loin[3]*(1-tuck)*stand;neck[3]=min(ch[3]*.8,H[3]*.74)*(sp.nape||1);
+    const P=[R,loin,b,ch,neck],curve=[],path=new Path2D();
+    for(let i=0;i<P.length-1;i++)for(let n=0;n<4;n++){
+      const [A,B,C,D]=[P[max(0,i-1)],P[i],P[i+1],P[min(P.length-1,i+2)]],u=n/4;
+      const q=B.map((v,m)=>.5*(2*v+(C[m]-A[m])*u+(2*A[m]-5*v+4*C[m]-D[m])*u*u+(3*v-A[m]-3*C[m]+D[m])*u*u*u));curve.push(ball(q,q[3]));
+    }
+    curve.push(ball(neck,neck[3]));
+    for(let i=1;i<curve.length;i++)path.addPath(hull([curve[i-1],curve[i]]));
+    parts.unshift({tone:sp.body,path,torso:true,depth:(see(R)[2]+see(b)[2]+see(ch)[2])/3});
+  }
+  if(sp.band){                                             // the black shoulder band: a strip across the spine, not a ball
+    const band=[];
+    for(const q of [-1,1])for(const s of [-1,1])band.push(ball([ch[0]+1+up[0]*q*8,ch[1]+up[1]*q*8,ch[2]+s*7],ch[3]-7.6));
+    add(sp.band,band,2);parts.at(-1).skin=true;
+  }
+  const spine=([u,h,z])=>[ch[0]+up[1]*u+up[0]*h,ch[1]-up[0]*u+up[1]*h,ch[2]+z];   // u forward of the chest, h away from the back
+  const rump=j.rump,along=q=>{const m=q*2,[A,B,f]=m<1?[rump,b,m]:[b,ch,m-1];return A.map((v,i)=>mix(v,B[i],f));},bodyDepth=parts[0].depth;
+  const hoop=(q,a,out=.6)=>{const p=along(q),R=p[3]+out;return [p[0]+up[0]*cos(a)*R,p[1]+up[1]*cos(a)*R,p[2]+sin(a)*R,see(p)[2]];};
+  const paint=(tone,path,over=.02)=>parts.push({tone,path,bare:true,skin:true,depth:bodyDepth+over});
+  if(sp.bib)add(sp.bib,[ball([ch[0]+ch[3]*.42*(two?.55:1),ch[1]-ch[3]*(two?.55:.12),ch[2]],ch[3]*(sp.bibSize||.6)*(two?1.05:1))]),parts.at(-1).skin=true;
+  for(const [tone,q] of sp.rings||[]){                     // stripes over the back
+    const path=new Path2D();
+    for(let a=-1.5;a<1.5;a+=.5){const A=hoop(q,a),B=hoop(q,a+.5),za=see(A),zb=see(B);if(za[2]<A[3]-3||zb[2]<A[3]-3)continue;const w=x=>2.6*(1-(x/1.6)**2)+.4;path.addPath(hull([ball(A,w(a)),ball(B,w(a+.5))]));}
+    paint(tone,path);
+  }
+  for(const [tone,q] of sp.bands||[]){const p=along(q);add(tone,[-1,1].flatMap(h=>[-1,1].map(s=>ball([p[0]+up[0]*h*p[3]*.4,p[1]+up[1]*h*p[3]*.4,p[2]+s*p[3]*.35],p[3]*.62))),1);parts.at(-1).skin=true;}
+  for(const [tone,q,a,size] of sp.dots||[])for(const s of size<3?[-1,1]:[1]){const P=hoop(q,a*s,-size*.4),z=see(P);if(z[2]>P[3]-1){const path=new Path2D();path.ellipse(z[0],z[1],size,size*.9,0,0,TAU);paint(tone,path,.03);}}
+  if(sp.spikes)for(let i=0;i<4;i++){const q=.02+i*.27,A=along(q),B=along(min(1,q+.14)),h=A[3]+sp.spikes[1];add(sp.spikes[0],[ball([A[0]+up[0]*(A[3]-3),A[1]+up[1]*(A[3]-3),A[2]],3),ball([B[0]+up[0]*(B[3]-3),B[1]+up[1]*(B[3]-3),B[2]],3),ball([A[0]+up[0]*h,A[1]+up[1]*h,A[2]],1.2)],-1);}
+  if(sp.shell){
+    const [tone,dark]=sp.shell,p=along(.42),R=p[3]*(sp.dome||1.08),at=(u,h,z)=>[p[0]+up[1]*u+up[0]*h,p[1]-up[0]*u+up[1]*h,p[2]+z];
+    add(sp.shell[2]||dark,[ball(at(5,-1,0),R*.96),ball(at(-7,-1,0),R*.96)],4);const D=parts.at(-1).depth;
+    add(tone,[ball(at(3,5,0),R*.92),ball(at(-5,5,0),R*.92)]);parts.at(-1).depth=D+.1;const dome=parts.at(-1).path;
+    for(const [u,h,z] of [[0,1,0],[.55,.72,.35],[-.6,.72,.3],[.05,.62,.75],[.55,.72,-.35],[-.6,.72,-.3],[.05,.62,-.75]]){const q=see(at(u*R,5+h*R*.9,z*R)),c0=see(at(0,5,0));if(q[2]<c0[2]+1)continue;const path=new Path2D();path.arc(q[0],q[1],R*.24,0,TAU);parts.push({tone:dark,path,bare:true,skin:true,clip:dome,depth:D+.2});}
+  }
+  if(sp.wings)for(const s of [-1,1]){                      // insect: hard cases that lift, pale flying wings under them
+    const k=j.flex[4],bias=sa*-9+s*ca*2+1,buzz=k*5*sin(t*55),R=ch[3];
+    const root=spine([3,R*.62,s*4]),tip=spine([-52+k*8,4+k*26+buzz,s*(6+k*30)]),mid=lerp(root,tip,.55);mid[2]+=s*4;
+    if(k>.12){const e=spine([-50,2+k*10-buzz,s*(4+k*40)]);add(sp.under,[ball(root,4),ball(lerp(root,e,.6),10),ball(e,7)],bias-1);}
+    add(sp.wings,[ball(root,R*.5),ball(mid,R*.62),ball(tip,4.5)],bias);
+    for(const q of [-1,1]){add(sp.vein,[ball(lerp(root,mid,.2),.8),ball(mid.map((v,i)=>i===2?v+q*4:v),.7)]);Object.assign(parts.at(-1),{depth:parts.at(-2-(q>0)).depth+.01,bare:true});}
+  }
+  if(sp.plume)sp.plume.forEach((tone,i)=>{                 // cockerel tail: arched feathers
+    const R=j.rump,a=1.75-.42*i,sway=.1*sin(t*3+i*.5),q=[0,1,2,3].map(n=>[R[0]-R[3]*.6-cos(a-n*.34)*n*9,R[1]+R[3]*.35+sin(a-n*.34+sway)*n*9,R[2]+(i%2?1:-1)*n*1.4]);
+    const path=new Path2D();for(let n=0;n<3;n++)path.addPath(hull([ball(q[n],4+n*.6),ball(q[n+1],n===2?2.4:4.6+n*.6)]));
+    parts.push({tone,path,bare:true,depth:see(R)[2]-8-i*.3});
+  });
+  if(!sp.tail&&!sp.plume){if(!sp.noTail){add(sp.body,[J('tail')]);parts.at(-1).bare=true;}}
+  if(sp.tail){
+    const T=sp.tail,chain=[];for(let i=0;i<T.n;i++)chain.push(J('tail'+i));
+    const piece=(from,to,tone)=>{
+      const path=new Path2D();if(T.n===1)path.addPath(hull(chain));
+      for(let i=from;i<to;i++)path.addPath(hull([chain[i],chain[i+1]]));
+      parts.push({tone,path,bare:true,depth:chain.reduce((m,b)=>m+b[3],0)/T.n-(T.n>1?6:0)+from*.01});
+    };
+    if(T.wave)for(let i=0;i<T.n-1;i++){add(i%3===2?T.rings:sp.body,[chain[i],chain[i+1]]);parts.at(-1).bare=true;}
+    else piece(0,T.n-1,T.tone||sp.body);
+    if(T.tip)piece(T.tip[1],T.n-1,T.tip[0]);
+    if(T.round){                                           // stripes that wrap: slices of the tail, each a hull of two round sections, laid from the far end to the near one
+      const at=u=>{u=max(0,min(T.n-1.001,u));const a=Math.floor(u),f=u-a,[P,A,B,Q]=[max(0,a-1),a,a+1,min(T.n-1,a+2)].map(q=>j['tail'+q]);return A.map((v,q)=>q>2?mix(v,B[q],f):.5*(2*v+(B[q]-P[q])*f+(2*P[q]-5*v+4*B[q]-Q[q])*f*f+(3*v-P[q]-3*B[q]+Q[q])*f*f*f));};
+      const section=u=>{const m=at(u),A=at(u-.25),B=at(u+.25),d=[0,1,2].map(q=>B[q]-A[q]),l=hypot(...d)||1,e=d.map(v=>v/l),h=hypot(e[0],e[1])||1,s=[-e[1]/h,e[0]/h,0],w=[e[1]*s[2]-e[2]*s[1],e[2]*s[0]-e[0]*s[2],e[0]*s[1]-e[1]*s[0]];
+        return Array.from({length:18},(_,i)=>{const c=cos(i*TAU/18)*m[3]*1.05,n=sin(i*TAU/18)*m[3]*1.05;return ball([m[0]+s[0]*c+w[0]*n,m[1]+s[1]*c+w[1]*n,m[2]+w[2]*n],.4);});};
+      const disc=u=>{const m=at(u);return ball(m,m[3]);},whole=new Path2D(),cuts=[0];for(let u=0;u<T.n-1.2;u+=.5)whole.addPath(hull([disc(u),disc(u+.5)]));whole.addPath(hull([disc(T.n-1.2),disc(T.n-1)]));
+      for(let u=1.2;u<T.tip[1]-.4;u+=T.gap)cuts.push(u,u+T.gap*.42);cuts.push(T.tip[1],T.n-1);
+      parts.at(-1).path=whole;parts.at(-2).path=whole;parts.at(-1).tone=T.tone||sp.body;const depth=parts.at(-1).depth,rows=[];
+      for(let i=0;i<cuts.length-1;i++){const last=i===cuts.length-2,tone=last?T.tip[0]:i%2?T.rings:T.tone||sp.body;for(let u=cuts[i];u<cuts[i+1]-.01;u+=1){const v=min(cuts[i+1],u+1);rows.push([see(at((u+v)/2))[2],tone,hull([...section(u),...section(v),...(last&&v>T.n-1.3?[disc(T.n-1)]:[])])]);}}
+      rows.sort((a,b)=>a[0]-b[0]).forEach(([,tone,path],i)=>parts.push({tone,path,skin:true,clip:whole,depth:depth+.01+i*.001}));
+    }else if(T.rings&&!T.wave)for(let i=T.fat?1:2;i<T.n-1;i+=T.fat?1.7:2){           // a fat tail needs thin strips, or the rings merge
+      if(!T.fat){piece(i,i+.5,T.rings);continue;}
+      const a=Math.floor(i),A=j['tail'+a],B=j['tail'+(a+1)],m=A.map((v,q)=>mix(v,B[q],i-a)),dx=B[0]-A[0],dy=B[1]-A[1],l=hypot(dx,dy)||1;
+      add(T.rings,[-1,1].map(q=>ball([m[0]-dy/l*q*m[3]*.72,m[1]+dx/l*q*m[3]*.72,m[2]],m[3]*.24)),.02*(i+1));parts.at(-1).bare=true;
+    }
+  }
+  const lay=j.flex[0]*(sp.ears?.lay||.35),skull=H[3]/24;
+  const earBall=(s,[x,y,z,r])=>{                           // laying the ears back swings them about their root
+    const h=max(0,y-14),k=lay*1.25;return ball(face([(x-h*sin(k))*skull,(y-h*(1-cos(k)))*skull,z*s*skull]),r*skull);
+  };
+  const wing=(s,depth)=>{
+    const A=j['arm'+s],B=j['fore'+s],d=[0,1,2].map(i=>B[i]-A[i]),l=hypot(...d)||1,D=d.map(v=>v/l);
+    if(sp.flipper){const e=[0,1,2].map(i=>B[i]+D[i]*7),m=lerp(A,B,.6);m[2]+=s*3;add(sp.wing,[ball(A,6),ball(m,7.4),ball(e,3)],depth);return;}
+    const back=[-.75,-.66,0],along=back[0]*D[0]+back[1]*D[1],T=back.map((v,i)=>v-D[i]*along),q=hypot(...T)||1;     // feathers trail behind the arm of the wing
+    [1,.72,.42,.12].forEach((u,i)=>{
+      const p=lerp(A,B,u),e=p.map((v,n)=>n>2?v:v+(T[n]/q*(1-.55*u)+D[n]*(.3+.8*u))*17);
+      add(sp.quill,[ball(p,5.4),ball(lerp(p,e,.6),4.8),ball(e,2.4)],0);parts.at(-1).depth=see(A)[2]+depth+i*.01;
+    });
+    add(sp.wing,[ball(A,8.5),ball(lerp(A,B,.55),7),ball(B,4.6)],0);parts.at(-1).depth=see(A)[2]+depth+.05;
+  };
+  for(const s of [-1,1]){
+    const far=Math.round(5*ease(-s*ca-.15))*.045,dim=tone=>far?darken(tone,far):tone;       // far legs fall into shade
+    const side=s*ca*14;                                                 // near legs in front of the body, far legs behind
+    if(sp.six){const k=['hip','hind','arm','fore'].map(k=>j[k+(k[1]==='i'?s:-s)]),m=(A,B)=>A.map((v,i)=>i===2?s*(abs(A[2])+abs(B[2]))/2*1.3:(v+B[i])/2);const A=m(k[0],k[2]),B=m(k[1],k[3]);add(sp.leg,[ball(A,A[3]),ball(B,B[3])],side+1);}
+    if(sp.rig!=='snake')for(const [a,b,bias] of [['hip','hind',0],['arm','fore',3]]){
+      if(sp.wing&&a==='hip'){                              // a thin leg with a flat foot
+        const f=j['hind'+s];add(sp.leg,[J('hip'+s),J('hind'+s)],-14);add(sp.leg,[ball([f[0],3,f[2]],3),ball([f[0]+8,3,f[2]-3],3),ball([f[0]+8,3,f[2]+3],3)],-13);continue;
+      }
+      if(sp.wing){wing(s,side+bias);continue;}
+      const A=j[a+s],B=j[b+s],stand=j.flex[3],hind=a==='hip',knee=lerp(A,B,.56),paw=[B[0]+B[3]*.5,max(B[1]-B[3]*.1,B[3]*.8),B[2],B[3]*.84];
+      knee[3]=mix(A[3],B[3],.6)*.88;if(hind)knee[0]-=B[3]*.55*stand;                      // the hock points back
+      const path=new Path2D(),foot=[ball(B,B[3]),ball(paw,paw[3])];path.addPath(hull([ball(A,A[3]),ball(knee,knee[3])]));path.addPath(hull([ball(knee,knee[3]),foot[0]]));path.addPath(hull(foot));
+      parts.push({tone:dim(sp.leg),path,depth:(see(A)[2]+see(B)[2])/2+side+bias,root:!far&&sp.leg===sp.body&&ball(A,A[3]*(stand>.3?9:2.1))});
+      const limb=parts.at(-1);if(!hind&&stand>.3)limb.depth=min(limb.depth,see(H)[2]+5+20*max(0,sa));      // on all fours the arm comes out from under the chin
+      const legDepth=limb.depth;
+      if(sp.legRings)for(const q of [.1,.42]){const m=lerp(j[a+s],j[b+s],q),c=ball(m,m[3]);parts.push({tone:sp.legRings,path:hull([[c[0]-c[2],c[1]-1.5,1.1],[c[0],c[1]+.6,1.7],[c[0]+c[2],c[1]-1.5,1.1]]),clip:limb.path,skin:true,depth:legDepth+.005});}
+      if(sp.claws){const B=j[b+s],A=j[a+s],l=hypot(B[0]-A[0],B[1]-A[1])||1,d=[(B[0]-A[0])/l,(B[1]-A[1])/l];for(const q of [-1,0,1]){add(sp.claws,[ball([B[0]+d[0]*B[3]*.7,B[1]+d[1]*B[3]*.7,B[2]+q*3],1.5),ball([B[0]+d[0]*(B[3]+5)+2,max(1,B[1]+d[1]*(B[3]+5)),B[2]+q*3.4],.8)]);parts.at(-1).depth=legDepth+.02;}}
+      if((b==='hind'&&sp.shoe)||sp.sock)parts.push({tone:dim(b==='hind'&&sp.shoe||sp.sock),path:hull([...foot,ball(lerp(B,A,.12),B[3])]),depth:legDepth+.01,bare:true});
+    }
+    if(!sp.ears)continue;
+    add(sp.ears.tones?.[s>0?1:0]||sp.ears.tone,sp.ears.balls.map(b=>earBall(s,b)),-3);
+    if(sp.ears.inner){const d=parts.at(-1).depth;add(sp.ears.inner[0],sp.ears.inner[1].map(b=>earBall(s,b)));Object.assign(parts.at(-1),{depth:d+(sa>.12?.01:-.01),bare:true});}
+  }
+  const k=skull,headAt=see(H)[2],snoutAt=sp.muzzle||[10,-6,0,12],muzzle=snoutAt.slice(0,3).map((v,i)=>v*k*(i||!inked?1:.9)),mr=snoutAt[3]*k,skin=sp.skull||sp.body;
+  const headDepth=headAt+6+20*max(0,sa),skull3=new Path2D(),bridge=sp.jaw?sp.jaw.map(v=>v*k):[muzzle[0]*.4,muzzle[1]*.75,0,max(mr*1.12,9*k)];
+  skull3.addPath(hull([ball(face([0,k,0]),H[3]),ball(face([2*k,-4*k,7*k]),20*k),ball(face([2*k,-4*k,-7*k]),20*k)]));
+  skull3.addPath(hull([ball(face(bridge.slice(0,3)),bridge[3]),ball(face(muzzle),mr)]));
+  if(sp.jowl)for(const s of [-1,1])skull3.addPath(hull([ball(face([0,0,0]),H[3]*.8),ball(face([sp.jowl[0]*k,sp.jowl[1]*k,sp.jowl[2]*s*k]),sp.jowl[3]*k)]));
+  parts.push({tone:skin,head:true,path:skull3,depth:headDepth});
+  // things worn on the head: in front of it when they face the viewer, behind it when they do not
+  const wear=(tone,balls,linked,bias=0)=>{
+    const q=balls.map(([x,y,z,r])=>ball(face([x*k,y*k,z*k]),r*k)),rel=q.reduce((n,b)=>n+b[3],0)/q.length-headAt+bias,path=new Path2D();
+    if(linked&&q.length>1)for(let i=1;i<q.length;i++)path.addPath(hull([q[i-1],q[i]]));else path.addPath(hull(q));
+    parts.push({tone,path,bare:linked,depth:headDepth+(rel>-4?.5:-30)+rel*.01});
+  };
+  for(const o of sp.on||[])for(const s of o.mirror?[-1,1]:[1])wear(o.tone,o.balls.map(([x,y,z,r])=>[x,y,z*s,r]),o.chain);
+  const gape=j.flex[1];
+  if(sp.beak?.[2]==='spoon'){                               // a soft bill: full at the face, a dip in the middle, a wide round tip that lifts
+    const [tone,l]=sp.beak,q=(x,y,z,r)=>ball(face([x*k,y*k,z*k]),r*k),row=(x,y,z,r)=>[q(x,y,z,r),q(x,y,0,r*1.12),q(x,y,-z,r)];
+    const put=(tone,rows,bias,bare)=>{const path=new Path2D();for(let i=1;i<rows.length;i++)path.addPath(hull([...rows[i-1],...rows[i]]));const c=face([20*k,-8*k,0]);parts.push({tone,path,bare,depth:headDepth+(see(c)[2]-headAt>-4?.6:-30)+bias});};
+    if(gape>.08)put('#8f2f38',[row(16,-10-gape,4.6,2),row(19+l*.7,-10-4.5*gape,4,1.8)],-.02);
+    put(shade(tone),[row(15,-11.4-3*gape,4.6,2),row(19+l*.45,-12-5*gape,4.2,1.8),row(19+l*.82,-11.4-7*gape,4,1.7)],-.01);
+    put(tone,[row(15,-5.6,3.2,4.2),row(19+l*.45,-9,4,2.7),[...row(18+l*.85,-9.2,5.2,2.4),q(19+l*1.05,-9.6,0,3.4)]],0);
+    if(sa>-.2||abs(ca)>.3)for(const s of [-1,1])if(s*ca>-.45)put(shade(tone),[[q(19+l*.3,-5.6,2.6*s,.85)],[q(19+l*.42,-6.2,2.7*s,.75)]],.02,true);
+  }else if(sp.beak?.[2]){                                         // a duck's bill: broad, rounded, turned up a little at the end
+    const [tone,long]=sp.beak,tip=20+long*(inked?.85:1),bill=(y,lift,r)=>[[17,y,5,r],[17,y,-5,r],[tip,y+lift,3.6,r*.9],[tip,y+lift,-3.6,r*.9]];
+    if(gape>.08)wear('#8f2f38',[[17,-10-3*gape,4,2.6],[17,-10-3*gape,-4,2.6],[tip-4,-10-6*gape,0,2.4]],false);
+    wear(shade(tone),bill(-11-4*gape,-5*gape,2),false,.1);
+    wear(tone,bill(-8,1,2.9),false,.4);
+  }else if(sp.beak){
+    const [tone,long,flat]=sp.beak,len=long*(inked?.6:1),w=(flat?7:4.5)*(inked?.75:1),tip=22+len;
+    if(gape>.08)wear('#8f2f38',[[17,-9-2*gape,w*.7,2.6],[17,-9-2*gape,-w*.7,2.6],[tip-4,-9-5*gape,0,2.2]],false);
+    wear(tone,[[17,-10-5*gape,w*.7,2.4],[17,-10-5*gape,-w*.7,2.4],[tip-4,-10-9*gape,0,flat?3:1.6]],false,.1);
+    wear(tone,[[17,-4,w,3.4],[17,-4,-w,3.4],[tip,flat?-5:-8,0,flat?4.4:1.6]],false,.4);
+  }
+  if(sp.glasses){                                          // squared shades with a bridge, temples and a glint
+    for(const s of [-1,1]){
+      wear(sp.glasses,[[23.5,6,3.6*s,1.5],[23.5,1,4.4*s,1.5],[19.5,6.5,14.5*s,1.5],[20,1.5,13*s,1.5]],false,30);
+      wear('#9db4ff',[[24.6,5.4,6*s,.7],[23.6,3,8.6*s,.7]],false,30);parts.at(-1).bare=true;
+      wear(sp.glasses,[[19.5,6.5,14.5*s,.9],[2,6,24.5*s,.9]],true);
+    }
+    wear(sp.glasses,[[24.4,5.5,-4,1.1],[24.4,5.5,4,1.1]],false,30);
+  }
+  if(sp.trunk&&sp.softTrunk){                              // grows out of the face: wide root with no seam, creases, tip curling up and aside
+    const q=[],creases=[];let px=16,py=-14,nap=mood.asleep>.5,a=nap?-.35:-1.05+gape*1.7;
+    for(let i=0;i<9;i++){const r=7.8-.46*i,z=nap?0:.13*i*i;q.push([px,py,z,r]);if(i>2&&i<8)creases.push([-.65,0,.65].map(v=>[px-sin(a)*r*.86*cos(v),py+cos(a)*r*.86*cos(v),z+r*.9*sin(v),.45]));px+=cos(a)*4.7;py+=sin(a)*4.7;a+=(nap?.1:gape>.3?.16:i<3?-.06:.36)+.05*sin(t*2+i*.5);}
+    wear(sp.trunk,q,true,30);const T=parts.at(-1),D=headDepth+18*max(0,1-abs(ca))+.6;T.depth=D;T.bare=false;
+    const c=face([15.6*k,-14*k,0]);if(see(c)[2]>headAt-12)parts.push({tone:sp.trunk,skin:true,clip:skull3,path:hull([ball(c,9.6*k),ball(face([17*k,-18*k,0]),9*k)]),depth:D+.01});
+    for(const l of creases)if(see(face(l[1].slice(0,3).map(v=>v*k)))[2]>headAt-4){wear(darken(sp.trunk,.16),l,true,30);Object.assign(parts.at(-1),{depth:D+.02,bare:true});}
+  }else if(sp.trunk){
+    const q=[];let x=19,y=-7,nap=mood.asleep>.5,a=nap?-.3:-.75+gape*1.5;for(let i=0;i<8;i++){q.push([x,y,0,6.6-.45*i]);x+=cos(a)*5.4;y+=sin(a)*5.4;a+=(nap?.1:gape>.3?.2:i<3?-.28:.36)+.05*sin(t*2+i*.5);}
+    wear(sp.trunk,q,true,30);const T=parts.at(-1);T.depth=headDepth+18*max(0,1-abs(ca))+.6;T.bare=false;
+  }
+  sp.extra?.({j,t,mood,k,H,ball,face,spine,along,up,see,lerp,add,wear,parts,hull,headDepth,bodyDepth,ca,sa,open:gape,eyes});
+  parts.sort((a,b)=>a.depth-b.depth);
+  g.save();g.translate(x,y);g.scale(size,size);g.lineJoin='round';
+  const torso=parts.find(p=>p.torso).path;
+  if(!pixel){                                              // one rim around the whole animal, with a soft shadow so it also reads on a white desktop
+    const all=new Path2D();for(const p of parts)if(!p.skin&&!p.glow)all.addPath(p.path);
+    g.save();
+    if(inked){g.strokeStyle='#ffffffb0';g.lineWidth=8.5;g.stroke(all);g.strokeStyle=g.fillStyle=INK;g.lineWidth=5.6;}
+    else{g.shadowColor='#0b142066';g.shadowBlur=5*size*dpr;g.shadowOffsetY=2*size*dpr;g.strokeStyle=g.fillStyle='#fff';g.lineWidth=6;}
+    g.stroke(all);g.restore();
+  }
+  for(const p of parts){
+    pixel?.tones.add(p.tone);
+    if(p.skin){g.save();g.clip(p.clip||torso);g.fillStyle=p.tone;g.fill(p.path);g.restore();continue;}
+    const line=p.bare?0:pixel?3.4:inked?4:1.8;             // outlines go under the fill, so only the outer edge of a part shows
+    if(line){
+      g.strokeStyle=pixel?shade(p.tone):inked?INK:p.tone===BLACK?'#3a3c44':'#17181d2c';if(pixel)pixel.tones.add(shade(p.tone));
+      g.lineWidth=line;g.stroke(p.path);
+    }
+    g.fillStyle=p.tone;g.fill(p.path);
+    if(inked&&line&&!p.root){                              // a hard-edged shadow on the side away from the light
+      const big=p.head||p.torso,lit=new Path2D();lit.addPath(p.path,new DOMMatrix([1,0,0,1,big?-4:-2,big?-5.5:-2.5]));
+      g.save();g.clip(p.path);g.fillStyle=darken(p.tone,.17);g.fill(p.path);g.fillStyle=p.tone;g.fill(lit);g.restore();
+    }
+    // no seam where a limb, or a long neck, grows out of the body: paint the line over in the body's own colour
+    if(line&&(p.root||p.head&&sp.neck>4&&j.flex[3]>.3)){
+      g.save();g.clip(torso);if(p.root){const q=new Path2D();q.arc(p.root[0],p.root[1],p.root[2],0,TAU);g.clip(q);}
+      g.strokeStyle=p.tone;g.lineWidth=line+1.2;g.stroke(p.path);g.restore();
+    }
+    if(p.head)features();
+  }
+  g.restore();
+  function features(){
+    g.save();
+    const R=H[3]+1;
+    // a patch lying on the skull: tangent ellipse pushed back onto the ball, so it foreshortens as the head turns
+    const patch=(dir,rx,ry,slant,tone,lift=1,centre=[0,0,0],rad=R,zig=0)=>{
+      const n=hypot(...dir),d=dir.map(v=>v/n),q=hypot(d[0],d[2]),e=[-d[2]/q,0,d[0]/q],u=[-d[1]*d[0]/q,q,-d[1]*d[2]/q];
+      const o=see([0,0,0]),nose=see([face(d)[0]-H[0],face(d)[1]-H[1],face(d)[2]-H[2]]);
+      const wide=max(rx,ry)>rad*.45,mid=see(face(centre));if(nose[2]-o[2]<(wide?-.8:-.05))return;
+      const path=new Path2D();
+      for(let i=0;i<32;i++){
+        const a=i*TAU/32,z=1+(i%2?zig:-zig),k=cos(a)*rx*z,l=sin(a)*ry*z,v=k*cos(slant)-l*sin(slant),w=k*sin(slant)+l*cos(slant);
+        const p=d.map((m,n)=>m*rad+e[n]*v+u[n]*w),len=hypot(...p)/(rad*lift),s=see(face(p.map((m,n)=>centre[n]+m/len)));
+        if(wide&&s[2]<mid[2]){const X=s[0]-mid[0],Y=s[1]-mid[1],l=rad*1.4/(hypot(X,Y)||1);s[0]=mid[0]+X*l;s[1]=mid[1]+Y*l;}      // past the edge of the skull: run off the outline, never back over the face
+        i?path.lineTo(s[0],s[1]):path.moveTo(s[0],s[1]);
+      }
+      if(tone.length<8)pixel?.tones.add(tone);
+      g.fillStyle=tone;g.fill(path);
+    };
+    // pixel style: whole pixels at a spot on the skull, so eyes and nose never blur
+    const seen=(dir,centre=[0,0,0],rad=R)=>{const n=hypot(...dir),q=face(dir.map((v,i)=>centre[i]+v/n*rad)),c0=face(centre);return see(q)[2]-see(c0)[2]>rad*.05?see(q):null;};
+    const dot=(at,w,h,tone,dx=0,dy=0)=>{if(at)pixel.spots.push([x+at[0]*size+dx,y+at[1]*size+dy,w,h,tone]);};
+    const m=ball(face(muzzle),mr),front=m[3]>headAt-4+min(0,muzzle[1])*CP;      // a low-set muzzle still counts as facing us
+    g.save();for(const p of parts)if(p.head)g.clip(p.path);
+    if(sp.cheeks)for(const s of [-1,1])patch([.86,-.42,.46*s],sp.cheeks[1]*k,sp.cheeks[2]*k,.3*s,sp.cheeks[0]);
+    for(const [dir,rx,ry,slant,tone,zig] of sp.marks||[])patch(dir,rx*k,ry*k,slant,tone,1,[0,0,0],R,zig);
+    if(sp.stripes&&!sp.brow)for(const [a,len] of [[0,5.5],[.24,4.4],[-.24,4.4]])patch([.62,.86,a],1.5*k,len*k,a*-1.2,sp.stripes);
+    if(sp.stripes)for(const s of [-1,1])for(const h of sp.brow?[.18,-.12,-.42]:[-.1,-.34])patch([sp.brow?.22:.12,h,1*s],(sp.brow?6.5:5)*k,(sp.brow?1.7:1.3)*k,.15*s,sp.stripes);
+    if(sp.brow)for(const [h,w] of [[1.5,6.4],[1.05,5],[.72,3.2]])patch([1,h,0],w*k,1.4*k,0,sp.brow);
+    if(sp.snout&&front){pixel?.tones.add(sp.snout);g.fillStyle=sp.snout;g.beginPath();g.arc(m[0],m[1],m[2]*(sp.pad||1),0,TAU);g.fill();if(sp.disc||sp.trunk){g.strokeStyle='#17181d24';g.stroke();}}
+    g.restore();
+    if(inked){
+      for(const s of [-1,1])patch([.66,-.3,.8*s],4.6*k,2.9*k,0,'#ff7d8a80');
+      patch([.3,.9,.42],5*k,2.2*k,.5,'#ffffff70');
+    }
+    const open=j.flex[1];
+    if(front&&open>.08&&!sp.beak&&!sp.trunk){                                   // mouth
+      const w=(2.2+2.6*open)*k*(sp.maw||1),h=(1+5.4*open)*k*(sp.maw?.6+sp.maw*.4:1),dir=[1,-.42-.12*open,0];
+      g.save();if(sp.maw)g.clip(parts.find(p=>p.head).path);     // a wide mouth ends where the face does
+      patch(dir,w,h,0,'#6d2530',1,muzzle,mr+.3);
+      if(open>.5)patch([1,-.75,0],w*.62,h*.38,0,'#f2858f',1.01,muzzle,mr+.3);
+      g.restore();
+    }
+    if(!sp.ownEyes)for(const s of [-1,1]){
+      const E=sp.eye||{},big=inked&&!sp.sleepy,at=sp.eyeAt?big&&!sp.beak?[sp.eyeAt[0]+.05,sp.eyeAt[1]-.02,(sp.eyeAt[2]-.03)*s]:[sp.eyeAt[0],sp.eyeAt[1],sp.eyeAt[2]*s]:big?[.76,0,.64*s]:sp.patch?[.77,.04,.61*s]:[.76,.08,.64*s],lash=E.line||sp.line;
+      if(sp.patch)patch(at,(big?8.2:6.8)*k,(big?10:9.4)*k,.7*s,sp.patch);
+      if(sp.brows)patch([.74,.5,.36*s],2.6*k,1.8*k,-.3*s,sp.brows);
+      if(sp.glasses&&eyes!=='happy'&&eyes!=='dizzy')continue;
+      if(pixel){
+        const q=seen(at),c=sp.patch||E.line?'#fff':INK;
+        if(eyes==='open'){dot(q,3,sp.patch?3:4,c);if(E.iris){dot(q,3,2,E.iris,0,1);dot(q,1,3,c);}dot(q,1,1,sp.patch?BLACK:'#fff',sp.patch?0:-1,sp.patch?0:-1.5);}
+        else if(eyes==='half'){dot(q,3,1,c);dot(q,2,1,c,0,1);}
+        else if(eyes==='happy'){dot(q,1,1,c);dot(q,1,1,c,-1,1);dot(q,1,1,c,1,1);}
+        else if(eyes==='dizzy')for(const [a,b] of [[0,0],[-1,-1],[1,1],[1,-1],[-1,1]])dot(q,1,1,c,a,b);
+        else dot(q,3,1,c);
+        continue;
+      }
+      if(eyes==='open'){
+        if(big){                                           // storybook eyes: tall, glossy, with a coloured glow at the bottom
+          if(sp.patch||sp.look&&rgb(sp.skull||sp.body).reduce((a,b)=>a+b)<330)patch(at,5.9*k,7.4*k,0,'#fff',1.01);
+          patch(at,5*k,6.6*k,0,INK,1.02);patch([at[0],at[1]-.13,at[2]],3.5*k,3*k,0,E.iris||'#8a5a3c',1.03);
+          patch([at[0],at[1]+.13,at[2]-.07*s],2.1*k,2.4*k,0,'#fff',1.04);patch([at[0],at[1]-.14,at[2]+.08*s],1*k,1.1*k,0,'#fff',1.04);
+        }else if(sp.patch)patch([.81,.1,.57*s],2.3*k,2.5*k,0,'#fff',1.02);
+        else{if(E.iris){patch(at,4.6*k,4.7*k,0,sp.line,1.01);patch(at,3.9*k,4*k,0,E.iris,1.012);}const z=(E.size||1)*k;patch(at,(E.iris?2.2:4)*z,(E.iris?3.3:5.1)*z,.25*s,E.tone||sp.line,1.015);patch([at[0],at[1]+.08*(E.size||1),at[2]-.05*s],1.6*z,1.75*z,0,'#fff',1.02);}
+        continue;
+      }
+      if(eyes==='half'){                                   // heavy lids
+        patch([at[0],at[1]-.03,at[2]],3.2*k,2.1*k,.12*s,sp.eye?.tone||sp.line);patch([at[0],at[1],at[2]-.05*s],1*k,.8*k,0,'#fff',1.02);continue;
+      }
+      const w=see(face(at.map(v=>v*R)));if(w[2]<headAt)continue;
+      const z=inked?1.6:1;g.strokeStyle=lash;g.lineWidth=(sp.patch?1.5:1.7)*(inked?1.35:1);g.lineCap='round';g.beginPath();
+      if(eyes==='happy')g.arc(w[0],w[1]+1.7*z,3*z,PI+.4,-.4);
+      else if(eyes==='dizzy')for(let i=0;i<=22;i++){const a=i*.55+t*7*s,q=(.2+i*(sp.patch?.17:.2))*z;g.lineTo(w[0]+q*cos(a),w[1]+q*sin(a));}
+      else g.arc(w[0],w[1]-1.6*z,2.9*z,.5,PI-.5);
+      g.stroke();
+    }
+    if(pixel){
+      if(front&&sp.nose)dot(seen([1,.38,0],muzzle,mr),sp.nose[1]>3.8?3:2,sp.nose[1]>3.8?2:1,sp.nose[0]);
+      if(front&&(sp.disc||sp.nostrils))for(const s of [-1,1])dot(seen([1,sp.disc?.1:.42,.42*s],muzzle,mr),1,1,sp.disc||sp.nostrils);
+      g.restore();return;
+    }
+    if(front&&sp.nose)patch([1,.38,0],sp.nose[1]*k,sp.nose[2]*k,0,sp.nose[0],1,muzzle,mr+.2);
+    if(front&&sp.disc)for(const s of [-1,1])patch([1,.1,.34*s],1.3,2.3,0,sp.disc,1,muzzle,mr+.2);
+    if(front&&sp.nostrils)for(const s of [-1,1])patch([1,.42,.3*s],1.3*k,1.5*k,0,sp.nostrils,1,muzzle,mr+.2);
+    if(front&&open<.1&&(sp.nostrils||sp.smile||sp.smirk)){  // a small closed smile
+      const m0=sp.smirk?[.95,-.25,-.12]:[.95,-.28,-.26*(sp.grin||1)],m1=[.95,-.42,0],m2=sp.smirk?[.95,-.12,.42]:[.95,-.28,.26*(sp.grin||1)],P=v=>see(face(v.map((q,i)=>muzzle[i]+q*mr/hypot(...v))));const [A,B,C]=[P(m0),P(m1),P(m2)];
+      g.strokeStyle=sp.line;g.lineWidth=1.3;g.lineCap='round';g.beginPath();g.moveTo(A[0],A[1]);g.quadraticCurveTo(B[0],B[1]+1.5,C[0],C[1]);g.stroke();
+    }
+    if(front&&sp.tongue&&(open>.1||t%2.6<.35)){const A=see(face([muzzle[0]+mr*.95,muzzle[1]-mr*.25,0])),B=see(face([muzzle[0]+mr+9,muzzle[1]-mr*.45,0]));g.strokeStyle=sp.tongue;g.lineWidth=1.5;g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.lineTo(B[0]+2,B[1]+2);g.moveTo(B[0],B[1]);g.lineTo(B[0]+2.5,B[1]-1.5);g.stroke();}
+    g.restore();
+  }
+}
+function effects(g,x,y,size,yaw,j,{asleep=0,eyes='open',t=0}){
+  const H=j.head,X=H[0]*cos(yaw)-H[2]*sin(yaw),Z=H[0]*sin(yaw)+H[2]*cos(yaw),hx=X,hy=-H[1]*CP+Z*SP-(H[3]-24)*.8;
+  if(eyes==='happy'||eyes==='dizzy'){                      // hearts float up, stars circle the head
+    for(let i=0;i<3;i++){
+      g.save();
+      if(eyes==='happy'){
+        const k=(t*.6+i/3)%1;g.globalAlpha=sin(k*PI);g.translate(x+(hx+(i-1)*17+3*sin(t*3+i))*size,y+(hy-26-24*k)*size);g.scale(size*.9,size*.9);
+        g.fillStyle='#ff6b81';g.fill(HEART);
+      }else{
+        const a=t*4+i*TAU/3;g.globalAlpha=.65+.35*sin(a);g.translate(x+(hx+27*cos(a))*size,y+(hy-30+7*sin(a))*size);g.scale(size*(1+.2*sin(a)),size*(1+.2*sin(a)));
+        g.fillStyle='#ffc53d';g.fill(STAR);
+      }
+      g.lineWidth=1;g.strokeStyle='#fff';g.stroke(eyes==='happy'?HEART:STAR);g.restore();
+    }
+  }
+  if(asleep>.8){                                           // rising z's
+    g.save();g.fillStyle='#8a94a0';g.textAlign='center';
+    for(let i=0;i<3;i++){const k=(t*.35+i/3)%1;g.globalAlpha=sin(k*PI);g.font=`800 ${(9+9*k)*size}px system-ui`;g.fillText('z',x+(hx+14+16*k)*size,y+(hy-22-30*k)*size);}
+    g.restore();
+  }
+}
+
+// ---- a pet: joints chase the chosen pose, so every change of state blends by itself
+const RATE={run:26,walk:26,tap:34,stretch:20,roll:26,sleep:5},LAST={tap:.44,roll:.62,pet:2.8,dizzy:3.6,call:1,wake:1.9};
+const EYES={sleep:'closed',pet:'happy',dizzy:'dizzy',roll:'closed'};
+class Pet{
+  brood(x,y,size,yaw,t,sp,eyes){                             // little ones follow in line, each turning a moment later
+    const n=this.name,L=this.line??=[yaw,yaw,yaw];
+    let px=x,py=y;const spots=L.map((a,i)=>{L[i]=a+=wrap((i?L[i-1]:yaw)-a)*.12;const d=(i?25:50)*size;px-=cos(a)*d;py-=sin(a)*d*SP;return [px,py,a];});
+    for(const [i,[X,Y,a]] of [...spots.entries()].sort((p,q)=>p[1][1]-q[1][1])){
+      const m=['walk','run','sleep','sit','stretch'].includes(n)?n:n==='pet'||n==='dizzy'?n:'stand';
+      (sp.brood.style==='pixel'?pixelPet:paintPet)(ctx,X,Y+2*size,size*.42,a,build(joints(m,t+i,this.phase*1.6+i*1.7,0,0,'bird'),sp.brood,t+i),sp.brood,{eyes,t:t+i});
+    }
+  }
+  constructor(){this.j=joints('stand',0,0);this.phase=0;this.asleep=0;this.angle=0;this.mood={run:0,glad:0,dizzy:0,sit:0,asleep:0,tap:0,ph:0};this.name='stand';}
+  // a shape-shifter turns into the next of sp.morph() when petted or calling, and back after nine seconds; the smoke hides the swap
+  shift(name,dt,p01,sp){
+    if(!sp.morph){this.form=this.to=null;this.puff=9;return sp;}
+    const F=sp.forms??=sp.morph(),again=(name==='pet'||name==='call')&&(name!==this.name||p01<this.p01-.5);
+    this.puff=(this.puff??9)+dt;this.left=(this.left||0)-dt;
+    if(again&&this.puff>.8){this.turnNo=(this.turnNo??-1)+1;this.to=this.turnNo%F.length;this.puff=0;this.left=9;}
+    else if(this.form!=null&&this.left<0&&this.puff>.8){this.to=null;this.puff=0;}
+    if(this.puff>=.16)this.form=this.to;
+    return F[this.form]||sp;
+  }
+  smoke(x,y,size){
+    const p=this.puff/.75;if(!(p<1))return;const grow=ease(p*4),fade=1-ease((p-.45)/.55);
+    ctx.save();ctx.globalAlpha=fade;ctx.lineWidth=2*size;ctx.strokeStyle='#17181d30';
+    const c=Array.from({length:11},(_,i)=>{const a=i*TAU/10+.3,d=i===10?0:(26+16*p)*grow*(i%2?1:.8);return [x+cos(a)*d*1.35*size,y+(-44+sin(a)*d*.95-10*p)*size,(i===10?40:19+i%3*3)*grow*(1-.45*p)*size];});
+    for(const paint of ['stroke','fill'])for(const [X,Y,r] of c){ctx.beginPath();ctx.arc(X,Y,r,0,TAU);ctx.fillStyle='#fdfdff';ctx[paint]();}
+    for(let i=0;i<4;i++){const a=i*1.7+p*3,d=(40+46*p)*size;ctx.save();ctx.translate(x+cos(i*TAU/4+.7)*d*1.2,y-44*size+sin(i*TAU/4+.7)*d*.8);ctx.rotate(a);ctx.beginPath();ctx.ellipse(0,0,6*size,3*size,0,0,TAU);ctx.fillStyle=i%2?'#8bc34a':'#f2a33a';ctx.fill();ctx.restore();}
+    ctx.restore();
+  }
+  update(name,t,dt,travel,p01=0,dir=0,sp=species){                    // travel: model units covered this frame; dir: paw, or roll direction
+    sp=this.shift(name,dt,p01,sp);
+    const hop=sp.gait==='hop',run=name==='run';               // a leap covers more ground, and once begun it is always finished
+    const G=sp.gait?.walk&&(run?sp.gait.run:name==='walk'&&sp.gait.walk);this.held=name===this.name?(this.held||0)+dt:0;
+    this.phase+=G?min(travel*PI*G.D/G.R,dt*G.cap):hop&&(run||name==='walk')?max(dt*(run?13:9.5),min(travel*PI/(run?62:34),dt*17)):min(travel*PI/(run?34:18),dt*21);
+    const goal=joints(name,t,this.phase,p01,dir,sp.rig,sp.gait),k=damp(G?mix(12,44,ease(this.held/.3)):hop&&name==='pet'?24:RATE[name]||9,dt);
+    for(const n in goal)for(let i=0;i<goal[n].length;i++)this.j[n][i]=mix(this.j[n][i],goal[n][i],k);
+    this.asleep=mix(this.asleep,name==='sleep'?1:0,damp(name==='sleep'?3:14,dt));
+    this.angle=name==='roll'?dir*TAU*ease(p01):0;this.name=name;this.p01=p01;
+    const M=this.mood;for(const [q,on] of [['run',name==='run'],['glad',name==='pet'],['dizzy',name==='dizzy'],['sit',name==='sit'||name==='load']])M[q]=mix(M[q],on?1:0,damp(9,dt));M.asleep=this.asleep;M.roll=name==='roll'?1:0;M.tap=name==='tap'?p01:0;M.ph=this.phase;
+    this.turn=name==='pet'?TAU*ease(p01/.32):name==='dizzy'?2*TAU*(1-(1-min(1,p01/.4))**2):0;   // one happy turn, or a spin before sitting down dazed
+  }
+  draw(x,y,size,yaw,t,sp=species){
+    sp=sp.forms?.[this.form]||sp;
+    const n=this.name,yawn=n==='wake'&&this.p01<.72,eyes=this.asleep>.5||yawn?'closed':EYES[n==='sleep'?'':n]||(t%4.1<.13?'closed':'open');
+    if(sp.brood)this.brood(x,y,size,yaw,t,sp,eyes);
+    const body=build(this.j,sp,t);sp.pose?.(body,this.mood,t);
+    drawPet(ctx,x,y,size,yaw+(this.turn||0),spin(body,this.angle),sp,{asleep:this.asleep,eyes,t,mood:this.mood});
+    this.smoke(x,y,size);
+    if(n==='call'&&this.p01<.95){                          // the word pops out over the head
+      const k=ease(this.p01/.16)*ease((.95-this.p01)/.12);
+      ctx.save();ctx.translate(x+cos(yaw)*18*size,y-(104+max(0,(sp.legs||1)-1)*14+(sp.neck||0)*.6)*size);ctx.rotate(-.08+.02*sin(t*40));ctx.scale(k,k);ctx.textAlign='center';ctx.font=`900 ${19*size}px "Segoe UI",system-ui`;ctx.lineJoin='round';
+      ctx.lineWidth=5*size;ctx.strokeStyle='#fff';ctx.strokeText(sp.word,0,0);ctx.fillStyle=BLACK;ctx.fillText(sp.word,0,0);ctx.restore();
+    }
+    if(n==='load')for(let i=0;i<8;i++){                    // waiting ring
+      const a=i*TAU/8,k=((t*1.1-i/8)%1+1)%1;ctx.globalAlpha=1-.8*k;ctx.beginPath();ctx.arc(x+cos(a)*9*size,y+(-108+sin(a)*9)*size,2.1*size,0,TAU);ctx.fillStyle='#8a94a0';ctx.fill();ctx.globalAlpha=1;
+    }
+  }
+}
+
+// ---- sound: recorded calls per species (see sounds/CREDITS.md); thuds and breathing are synthesised. Silent until the first click.
+const VOICES={panda:2,cat:3,shiba:3,rabbit:2,fox:2,pig:3,ech:2,hama:2,thanlan:2};     // recordings per voice; the others have one
+const HAPPY=['panda','cat','shiba','rabbit','fox','pig'];
+let audio,voice,species=CAST.panda[0],breathed=0,sound=true;
+const clips={};
+function play(kind,rate=1,volume=.7){
+  if(!sound||!here())return;                      // 'happy' has its own loop, or the call a little higher; otherwise a random call
+  const id=species.voice,own=kind==='happy'&&HAPPY.includes(id),name=id+'-'+(own?'happy':1+Math.floor(Math.random()*(VOICES[id]||1)));
+  if(kind==='happy'&&!own)rate*=1.18;
+  hush();voice=clips[name]??=new Audio('sounds/'+name+'.mp3');voice.preservesPitch=false;voice.playbackRate=rate;voice.volume=volume;voice.currentTime=0;voice.play().catch(()=>{});
+}
+function hush(){voice?.pause();}
+// a real mouse button, the same recording as KeyZoo's sounds/mouse_down0.mp3 (KuroCat, MIT); decoded ahead and started
+// past its silent lead-in, so it is heard the moment the button moves
+const CLICK='SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYzLjE2LjEwMAAAAAAAAAAAAAAA//OExAAj+2qt4UEwAbSCMAFxgAsYxjAAExjG/Z5MmnfgmTJ3d9ou73/+Lu7vf4u7u7/g8mTu78QTJk78REXfiIjPGPd3bEAGAwtNjCBBC77RERG//tEECZNPYIECEaxgIAAAQw8AAAAECEY55AghH73cRn93+//8Z/+0REZZAgQQiO9kCERH92QQEZh4Y7oePEf0PDDOh493h4//jrsGQDQEE+Ar+Bn9/0LUTa1b/QxUoz5/mQWuh5DJMmeAhwto//OExCMwk46ioZiQABpQ61l0nTHw6IZYQiL45ROlKZJfIqKGGKQ5hHSkn/5AQ9ISkM8FvwhcLfqKta/42xYRCozANyg9oDEA4sLpMZJepf/E5C0itiBDJB0QAIAhcAGgufAwEc6tFVajFFv/8G8obCGNRSpOjGjIkGIsRIhoxw2gwKOIMa0vr+tf//xPpDRWozIzofKOgY0cJkURcpDBZo4SUHJIKNYgJgVv+qoQQFQFQ9QqyQanKau1yt//DMoy//OExBMnE2GkAchoAS86KLJF5Ho6SVI2SrR6T+klSSWiiovEsxkXklosZF5jI2dFFRJD2QHsSxNEtHKTAiwEyGBGMFqEaJZZIj1Hq5iPUlTWZEkSyBJEsbLLrGQ9mMi8bUUf0kq0dvWj6T0UaKKLf/RR1o9JLSS1oovRR/0knWYl1KCsBRwUd///5HBXTQrIbFyGBT/CqkxBTUU0LjCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
+let tick,lead=0;
+function loadClick(){
+  audio.decodeAudioData(Uint8Array.from(atob(CLICK),c=>c.charCodeAt(0)).buffer).then(b=>{
+    const d=b.getChannelData(0);let top=0;for(const v of d)top=max(top,abs(v));
+    lead=max(0,d.findIndex(v=>abs(v)>top*.1)/b.sampleRate-.001);tick=b;
+  }).catch(()=>{});
+}
+function click(rate=1,volume=.8){
+  if(!sound||!tick||!here())return;
+  if(audio.state!=='running')audio.resume();
+  const s=audio.createBufferSource(),v=audio.createGain();s.buffer=tick;s.playbackRate.value=rate;v.gain.value=volume;s.connect(v).connect(audio.destination);s.start(0,lead);
+}
+function breath(out){                                      // one soft sleeping breath
+  if(!sound||!audio||!here())return;
+  const n=audio.currentTime,b=audio.createBuffer(1,audio.sampleRate*1.4,audio.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const q=audio.createBufferSource(),f=audio.createBiquadFilter(),v=audio.createGain();q.buffer=b;f.type='bandpass';f.frequency.value=out?420:680;f.Q.value=1.6;
+  v.gain.setValueAtTime(0,n);v.gain.linearRampToValueAtTime(out?.05:.03,n+.5);v.gain.linearRampToValueAtTime(0,n+1.3);q.connect(f).connect(v).connect(audio.destination);q.start();
+}
+function thud(from=170,length=.09,gain=.35){
+  if(!sound||!audio||!here())return;
+  const o=audio.createOscillator(),v=audio.createGain(),n=audio.currentTime;
+  o.frequency.setValueAtTime(from,n);o.frequency.exponentialRampToValueAtTime(from*.35,n+length);
+  v.gain.setValueAtTime(gain,n);v.gain.exponentialRampToValueAtTime(.001,n+length);
+  o.connect(v).connect(audio.destination);o.start();o.stop(n+length);
+}
+
+// ---- shaking: quick back-and-forth sweeps, each at least 30 px long; five turns in a row count, so that ordinary
+// pointing about does not
+const sweep={x:0,y:0,since:0,turns:0};
+function feelShake(dx,dy,t){
+  const d=hypot(dx,dy),length=hypot(sweep.x,sweep.y);
+  if(t-sweep.since>.36){sweep.x=sweep.y=sweep.turns=0;sweep.since=t;}
+  if(d<1)return '';
+  if(dx*sweep.x+dy*sweep.y>=0||length<30){sweep.x+=dx;sweep.y+=dy;return '';}
+  const rate=length/max(.016,t-sweep.since);
+  sweep.x=dx;sweep.y=dy;sweep.since=t;
+  if(++sweep.turns<5)return '';
+  sweep.turns=0;return rate>1500?'dizzy':'pet';
+}
+
+// ---- the stage: BOX px square, the pet's feet at (CX, CY) inside it; it grows with a pet drawn larger than usual
+let BOX=460,CX=230,CY=300;
+let size=.95;
+let dpr=1;
+function fit(){dpr=min(devicePixelRatio,2);c.width=c.height=BOX*dpr;c.style.width=c.style.height=BOX+'px';}
+addEventListener('resize',fit);fit();
+const mouse={x:0,y:0,held:false,dragging:false,downX:0,downY:0,seen:false};
+let act=null,calm=0,clock=performance.now()/1000,rings=[],idle=0,quiet=0;
+function begin(name,dir=1){
+  clock=performance.now()/1000;                             // opening the audio device can stall the frame clock
+  act={name,dir,at:clock,end:clock+LAST[name]};idle=0;
+  if(name==='tap'){rings.push({x:mouse.x,y:mouse.y,at:clock+LAST.tap*.46});}
+  if(name==='roll')thud(260,.22,.12);
+  if((name==='pet'||name==='dizzy')&&clock>quiet){quiet=clock+20;name==='pet'?play('happy'):play(0,.72);}      // at most one call in 20 s
+  if(name==='call')play(0,.94+Math.random()*.12,.9);
+}
+let worn;
+function wear(o){                                           // {animal, sound, solid}
+  worn=o;
+  if(!!o.solid!==window.KZ3D){sessionStorage.setItem('worn',JSON.stringify(o));location.reload();return;}
+  const own=o.animal==='thin'?'rong':o.animal,id=CAST[own]?own:'panda';   // KeyZoo calls the dragon thin
+  // KeyZoo animals this page cannot draw (aq) show the panda
+  species=CAST[id][0];sound=!!o.sound;size=.95*(o.scale||1);
+  const grow=max(1,size/.95);BOX=Math.ceil(460*grow);CX=Math.round(230*grow);CY=Math.round(300*grow);fit();
+  if(!sound){hush();return;}
+  if(!audio){audio=new AudioContext();loadClick();}
+  for(let i=1;i<=(VOICES[species.voice]||1);i++){const n=species.voice+'-'+i;clips[n]??=new Audio('sounds/'+n+'.mp3');}      // loaded ahead: the first call is not late
+}
+// is the pointer on this screen? (the window is a few px short of it)
+const here=()=>mouse.x>=0&&mouse.y>=0&&mouse.x<innerWidth&&mouse.y<innerHeight+5;
+function leave(){                                           // the pointer went far away, on another screen
+  if(!mouse.seen)return;
+  mouse.seen=mouse.held=mouse.dragging=false;act=null;rings=[];idle=0;hush();c.style.visibility='hidden';
+}
+function moveTo(x,y){
+  if(!mouse.seen){mouse.seen=true;mouse.x=last.x=x;mouse.y=last.y=y;at.x=x-50;at.y=y+10;c.style.visibility='visible';}
+  if(x!==mouse.x||y!==mouse.y)fresh=true;
+  mouse.x=x;mouse.y=y;
+  if(mouse.held&&hypot(x-mouse.downX,y-mouse.downY)>5){mouse.dragging=true;act=null;}
+}
+function input(k){                                          // L R M: button down; LU: left up; W+ W-: wheel
+  if(!mouse.seen)return;
+  if(k==='LU'){click(1.3,.45);mouse.held=mouse.dragging=false;return;}
+  if(k[0]==='W'){if(!mouse.dragging&&act?.name!=='roll')begin('roll',k==='W+'?1:-1);return;}
+  if(k==='L'){mouse.held=true;mouse.downX=mouse.x;mouse.downY=mouse.y;}
+  click(k==='R'?.9:1);begin('tap',{L:-1,M:0,R:1}[k]);
+}
+const pet=new Pet(),at={x:0,y:0},flow={x:0,y:0};
+let last={x:0,y:0},way=0,yaw=.8,speed=0,prev=performance.now(),state='stand',fresh=false;
+function frame(now){
+  // resting with a still pointer: 20 pictures a second are enough for breathing and blinking. A timer in between lets
+  // the browser rest too: asking for every screen refresh costs nearly as much as drawing it
+  if(!mouse.seen||!fresh&&!act&&!mouse.held&&(state==='sit'||state==='sleep'))setTimeout(()=>requestAnimationFrame(frame),34);
+  else requestAnimationFrame(frame);
+  if(!mouse.seen)return;
+  fresh=false;
+  const real=(now-prev)/1000,dt=min(.05,max(.001,real)),t=now/1000;prev=now;clock=t;
+  const dx=mouse.x-last.x,dy=mouse.y-last.y,d=hypot(dx,dy);last={x:mouse.x,y:mouse.y};
+  idle=d>.5||mouse.held?0:idle+real;
+  if(act&&t>=act.end){if(act.name==='pet'||act.name==='dizzy')hush();act=null;}
+  if(state==='sleep'&&d>.5&&!act)begin('wake');
+  if(act?.name==='wake'&&hypot(mouse.x-at.x,mouse.y-at.y)>130)act=null;            // the pointer left: skip the yawn
+  if(!mouse.held&&t>calm){const felt=feelShake(dx,dy,t);if(felt){begin(felt);calm=act.end+.45;}}
+  const settled=act&&(act.name==='pet'||act.name==='dizzy'||act.name==='wake');
+  // direction comes from the smoothed movement, so a shake does not whip the pet around
+  const f=damp(14,dt);flow.x=mix(flow.x,dx/dt,f);flow.y=mix(flow.y,dy/dt,f);
+  if(!settled&&hypot(flow.x,flow.y)>30)way+=wrap(Math.atan2(flow.y,flow.x)-way)*damp(22,dt);
+  // the pointer leads and the nose stays just behind it
+  const old={...at},k=act?.name==='wake'?0:damp(settled?4:17,dt);
+  const far=size/.95;
+  at.x=mix(at.x,mouse.x-cos(way)*(species.behind||62)*far,k);at.y=mix(at.y,mouse.y+(14-sin(way)*34)*far,k);
+  const moved=hypot(at.x-old.x,at.y-old.y);speed=mix(speed,moved/dt,damp(12,dt));
+  state=mouse.dragging?'stretch':act?act.name:speed>(state==='run'?230:320)?'run':speed>12?'walk':idle>6.5?'sleep':idle>1.4?'sit':'stand';
+  if(state==='sleep'&&t-breathed>1.85){breathed=t;breath(Math.floor(t/1.85)%2);}
+  const heading=Math.atan2(sin(way)/.6,cos(way)),right=cos(yaw)>=0,facing=['walk','run','tap','stretch'].includes(state);
+  const aim=facing?heading:state==='roll'?(right?.35:PI-.35):right?.95:PI-.95;    // at rest, turn the face to the user
+  if(species.sideways)aim=cos(aim)>=0?max(-.5,min(.5,wrap(aim))):PI+max(-.5,min(.5,wrap(aim-PI)));
+  yaw+=wrap(aim-yaw)*damp(facing||state==='roll'?16:5,dt);
+  pet.update(state,t,dt,moved/size,act?(t-act.at)/(act.end-act.at):0,act?.dir);
+  // slide the canvas to the pet in whole pixels and draw in screen coordinates
+  const ox=Math.round(at.x)-CX,oy=Math.round(at.y)-CY;
+  c.style.transform=`translate(${ox}px,${oy}px)`;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);ctx.setTransform(dpr,0,0,dpr,-ox*dpr,-oy*dpr);
+  rings=rings.filter(r=>t<r.at+.4);
+  for(const r of rings)if(t>r.at){
+    const k=(t-r.at)/.4;ctx.beginPath();ctx.ellipse(r.x,r.y,8+24*k,(8+24*k)*.5,0,0,TAU);ctx.lineWidth=2;ctx.strokeStyle=`rgba(138,148,160,${1-k})`;ctx.stroke();
+  }
+  pet.draw(at.x,at.y,size,yaw,t);
+}
+const KZ=window.__TAURI__;
+wear(first);
+if(KZ){
+  // this window's own events: event.listen would also hear what is sent to the pet windows of the other screens
+  const own=KZ.webviewWindow.getCurrentWebviewWindow();
+  own.listen('pet-at',e=>e.payload?moveTo(e.payload[0],e.payload[1]):leave());
+  own.listen('pet-input',e=>input(e.payload));
+  own.listen('pet-look',e=>{const changed=e.payload.animal!==worn.animal;wear(e.payload);if(changed)begin('call');});
+}else{                                                      // opened in a browser, for checks: the page's own mouse
+  addEventListener('pointermove',e=>moveTo(e.clientX,e.clientY));
+  addEventListener('mousedown',e=>{e.preventDefault();if(e.button<3)input('LMR'[e.button]);});
+  addEventListener('mouseup',e=>{if(e.button===0)input('LU');});
+  addEventListener('wheel',e=>{if(e.deltaY)input(e.deltaY>0?'W+':'W-');});
+  addEventListener('contextmenu',e=>e.preventDefault());
+}
+</script>
+<script>if(window.KZ3D)document.write('<script src="khoi-3d.js"><\/script>');</script>
+<script>requestAnimationFrame(frame);</script></body></html>
